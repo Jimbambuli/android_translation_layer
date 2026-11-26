@@ -3003,12 +3003,13 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 
 	@Export
 	protected int getSuggestedMinimumHeight() {
-		return getMinimumHeight();
+		return (background == null) ? minHeight : Math.max(minHeight, background.getMinimumHeight());
 	}
 
 	@Export
 	protected int getSuggestedMinimumWidth() {
-		return getMinimumWidth();
+		/* AOSP: the background's minimum size counts too (an ImageView with only a background is as big as its bitmap) */
+		return (background == null) ? minWidth : Math.max(minWidth, background.getMinimumWidth());
 	}
 
 	/**
