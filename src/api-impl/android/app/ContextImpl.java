@@ -255,7 +255,7 @@ public final class ContextImpl extends Context {
 			}, new IntentFilter("com.google.android.c2dm.intent.REGISTRATION"));
 		}
 		ATLLoadedApp targetApp = this.atl_get_intent_target(intent);
-		// Without Play Services, Cloud Messaging (c2dm) intents are started using DBus. Delivering them to the in process gstub is pointless
+		// Without Play Services, Cloud Messaging (c2dm) intents are started using DBus
 		if (targetApp == null || atl_use_gcm_service(intent)) {
 			// External package. Try to start using DBus Action
 			if (intent.getPackage() != null)

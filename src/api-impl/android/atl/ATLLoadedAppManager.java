@@ -90,9 +90,6 @@ public final class ATLLoadedAppManager {
 			}
 			File installed_apk_location = new File(ATLPaths.installed_apks_dir, packageName + ".apk");
 			if (!installed_apk_location.isFile()) {
-				if (ATLLoadedApp.play_services.contains(packageName)) {
-					return loadGStub(packageName).pkg;
-				}
 				return null;
 			}
 			PackageParser packageParser = new PackageParser(installed_apk_location.getPath());
@@ -127,9 +124,6 @@ public final class ATLLoadedAppManager {
 			File installed_apk_location = new File(ATLPaths.installed_apks_dir, packageName + ".apk");
 			File installed_lib_location = new File(getDataDir(packageName), "lib");
 			if (!installed_apk_location.isFile()) {
-				if (ATLLoadedApp.play_services.contains(packageName)) {
-					return loadGStub(packageName);
-				}
 				return null;
 			}
 			String apk_path = installed_apk_location.getPath();
@@ -342,13 +336,5 @@ public final class ATLLoadedAppManager {
 			return false;
 		return primary.pkg.applicationInfo.targetSdkVersion <= 29
 		    || primary.pkg.requestedPermissions.contains("android.permission.QUERY_ALL_PACKAGES");
-	}
-
-	private static ATLLoadedApp loadGStub(String packageName) {
-		ATLLoadedApp app = ATLGStub.loadFakePlayServices(packageName);
-		Slog.i(TAG, "loadGStub(\"" + packageName + "\")");
-		loaded_packages.put(packageName, app.pkg);
-		loaded_apps.put(packageName, app);
-		return app;
 	}
 }

@@ -79,14 +79,6 @@ custom_target('api-impl.jar', build_by_default: true, input: [hax_hits_jar[0]], 
               install_dir : get_option('libdir') / 'java/dex/android_translation_layer',
               command: ['dx', '--dex', '--multi-dex', '--min-sdk-version=26', '--output='+join_paths(builddir_base, 'api-impl.jar'), '@INPUT@'])
 
-# gstub.jar
-subdir('src/gstub')
-
-custom_target('gstub.jar', build_by_default: true, input: [gstub_jar], output: ['gstub.jar'],
-              install: true,
-              install_dir : get_option('libdir') / 'java/dex/android_translation_layer',
-              command: ['dx', '--dex', '--incremental', '--output='+join_paths(builddir_base, 'gstub.jar'), gstub_jar.full_path()])
-
 # ghax.jar
 subdir('src/ghax')
 
