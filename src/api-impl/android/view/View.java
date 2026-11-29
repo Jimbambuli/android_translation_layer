@@ -2190,6 +2190,8 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 
 	/* should be called from onTouchEvent() of GtkWidget implementations */
 	protected native boolean native_gtkEventPropagation();
+	/* whether GTK delivers the touch being dispatched to this view's GTK widget (false when another view lies over it) */
+	protected native boolean native_gtkEventReaches();
 	/* should be called from onGenericMotionEvent() of GtkWidget implementations that scroll by themselves:
 	 * the GTK widget gets the wheel event, even when another view lies over it */
 	protected native boolean native_gtkScrollTarget(long widget);

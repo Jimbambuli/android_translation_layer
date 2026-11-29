@@ -62,6 +62,8 @@ static GdkEvent *synthetic_propagation_failed = NULL;
 /* the widget of the view whose Java dispatch handed the event over to GTK (native_gtkEventPropagation());
  * the views below it have not seen the event in Java yet. Only compared, never dereferenced. */
 static GtkWidget *propagation_handed_over = NULL;
+/* the GDK event whose Java dispatch by a root view is running (NULL for a synthetic one) */
+static GdkEvent *java_dispatch_event = NULL;
 
 /** JavaWidget:
  * Minimal gtk widget class which does nothing.
@@ -140,7 +142,10 @@ bool view_dispatch_motionevent(JNIEnv *env, WrapperWidget *wrapper, GtkPropagati
 		 * AOSP's ViewGroup dispatch would, let the view handle it */
 		if (synthetic_propagation_failed != event || (propagation_handed_over && gtk_widget_is_ancestor(GTK_WIDGET(wrapper), propagation_handed_over))) {
 			synthetic_propagation_failed = NULL;
+			GdkEvent *outer_event = java_dispatch_event;
+			java_dispatch_event = is_synthetic ? NULL : event;
 			ret = J__View__dispatchTouchEvent(env, this, motion_event);
+			java_dispatch_event = outer_event;
 			if ((*env)->ExceptionCheck(env)) {
 				(*env)->ExceptionDescribe(env);
 				(*env)->ExceptionClear(env);
@@ -1717,6 +1722,21 @@ JNIEXPORT jboolean JNICALL Java_android_view_View_native_1gtkEventPropagation(JN
 	propagation_handed_over = GTK_WIDGET(_PTR(_GET_LONG_FIELD(this, "widget")));
 	synthetic_propagation_failed = GINT_TO_POINTER(1);
 	return true;
+}
+
+/* whether GTK delivers the event the Java dispatch is handling to this view's widget: GTK gives it only to the
+ * widget it picked under the pointer and to that widget's ancestors, so a native widget lying below another view
+ * (a full-size overlay that the Java dispatch passed because it did not consume the touch) does not get it */
+JNIEXPORT jboolean JNICALL Java_android_view_View_native_1gtkEventReaches(JNIEnv *env, jobject this)
+{
+	GtkWidget *widget = GTK_WIDGET(_PTR(_GET_LONG_FIELD(this, "widget")));
+	GtkNative *native = gtk_widget_get_native(widget);
+	double x, y, off_x, off_y;
+	if (!java_dispatch_event || !native || !gdk_event_get_position(java_dispatch_event, &x, &y))
+		return true;
+	gtk_native_get_surface_transform(native, &off_x, &off_y);
+	GtkWidget *picked = gtk_widget_pick(GTK_WIDGET(native), x - off_x, y - off_y, GTK_PICK_DEFAULT);
+	return picked && (picked == widget || gtk_widget_is_ancestor(picked, widget));
 }
 
 JNIEXPORT jboolean JNICALL Java_android_view_View_native_1gtkScrollTarget(JNIEnv *env, jobject this, jlong widget_ptr)

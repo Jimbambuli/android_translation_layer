@@ -44,8 +44,18 @@ public class Button extends TextView {
 	@Override
 	protected native void nativeSetOnClickListener(long widget);
 
+	/* whether the GtkButton gets the touches of the current gesture (decided at its ACTION_DOWN) */
+	private boolean touchOnGtkPath = true;
+
+	/* the GtkButton clicks by itself when GTK delivers it the touch; when another view lies over it in GTK's pick (a
+	 * full-size overlay that does not consume the touch, which the Java dispatch passed as AOSP's does), GTK never
+	 * delivers it, so the touch is AOSP's: View.onTouchEvent() presses and clicks */
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
+		if (event.getActionMasked() == MotionEvent.ACTION_DOWN)
+			touchOnGtkPath = native_gtkEventReaches();
+		if (!touchOnGtkPath)
+			return super.onTouchEvent(event);
 		return native_gtkEventPropagation();
 	}
 
