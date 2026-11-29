@@ -79,6 +79,7 @@ int atl_android_key_code(GtkEventControllerKey *controller, guint keyval, guint 
 int atl_android_meta_state(GdkModifierType state);
 int atl_android_unicode_char(guint keyval);
 void wrapper_widget_set_background(WrapperWidget *wrapper, GdkPaintable *paintable);
+gboolean wrapper_widget_lets_pointer_through(WrapperWidget *wrapper);
 void wrapper_widget_set_shadow(WrapperWidget *wrapper, graphene_rect_t *rect, float radius, float z, float alpha);
 void wrapper_widget_set_outline_clip(WrapperWidget *wrapper, gboolean enabled, graphene_rect_t *rect, float radius, GskPath *path);
 void wrapper_widget_snapshot_shadow(GtkWidget *parent, GtkWidget *child, GdkSnapshot *snapshot);

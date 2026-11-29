@@ -93,11 +93,19 @@ static void java_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 		gtk_widget_snapshot_child(widget, child, snapshot);
 	}
 }
+/* the widget that draws the view is no target either when the view lets the pointer through (wrapper_widget_contains()) */
+static gboolean java_widget_contains(GtkWidget *widget, double x, double y)
+{
+	GtkWidget *wrapper = gtk_widget_get_parent(widget);
+	return !(WRAPPER_IS_WIDGET(wrapper) && wrapper_widget_lets_pointer_through(WRAPPER_WIDGET(wrapper))) &&
+	       GTK_WIDGET_CLASS(java_widget_parent_class)->contains(widget, x, y);
+}
 static void java_widget_init(JavaWidget *java_widget) {}
 static void java_widget_class_init(JavaWidgetClass *class)
 {
 	G_OBJECT_CLASS(class)->dispose = java_widget_dispose;
 	GTK_WIDGET_CLASS(class)->snapshot = java_widget_snapshot;
+	GTK_WIDGET_CLASS(class)->contains = java_widget_contains;
 }
 
 JNIEXPORT void JNICALL Java_android_view_View_native_1drawThroughJava(JNIEnv *env, jobject this, jlong widget_ptr)

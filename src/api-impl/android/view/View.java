@@ -4099,6 +4099,54 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 	public final boolean isFocusable() {
 		return FOCUSABLE == (mViewFlags & FOCUSABLE);
 	}
+
+	/* Whether the view itself takes no part in the pointer's events, so that they go to the views below it, as
+	 * in AOSP: View.dispatchTouchEvent() and onTouchEvent() answer false for ACTION_DOWN without a touch listener
+	 * or delegate unless the view is clickable, long or context clickable or has a tooltip, and
+	 * ViewGroup.dispatchTouchEvent() then offers the event to the next child below; hover, generic pointer
+	 * events and the pointer icon go on alike (isHoverable(), onGenericMotionEvent(), onResolvePointerIcon()).
+	 * GTK gives a pointer event to the widget it picks under the pointer; WrapperWidget's contains() asks this,
+	 * so that a native widget below such a view (a Button under a transparent scrim) gets its presses. A class
+	 * that handles these events itself is taken to take them. */
+	@Export
+	public boolean letsPointerThrough() {
+		ListenerInfo li = mListenerInfo;
+		return !isClickable() && !isLongClickable() && !isContextClickable() && tooltipText == null && mTouchDelegate == null &&
+		    on_touch_listener == null && mPointerIcon == null &&
+		    (li == null || (li.mOnHoverListener == null && li.mOnGenericMotionListener == null && li.mOnDragListener == null)) &&
+		    !handlesPointerItself(getClass());
+	}
+
+	private static final java.util.Map<Class<?>, Boolean> pointerHandlingClasses = new java.util.HashMap<>();
+
+	private static boolean handlesPointerItself(Class<?> cls) {
+		Boolean handles = pointerHandlingClasses.get(cls);
+		if (handles == null) {
+			handles = false;
+			for (String name : new String[] {"dispatchTouchEvent", "onTouchEvent", "dispatchHoverEvent", "onHoverEvent",
+			                                 "dispatchGenericMotionEvent", "onGenericMotionEvent"})
+				handles |= !isViewMethod(cls, name, MotionEvent.class);
+			handles |= !isViewMethod(cls, "dispatchDragEvent", DragEvent.class) || !isViewMethod(cls, "onDragEvent", DragEvent.class) ||
+			           !isViewMethod(cls, "onResolvePointerIcon", MotionEvent.class, int.class);
+			pointerHandlingClasses.put(cls, handles);
+		}
+		return handles;
+	}
+
+	/* whether View or ViewGroup declares the method that the class has */
+	private static boolean isViewMethod(Class<?> cls, String name, Class<?>... parameterTypes) {
+		for (Class<?> c = cls; c != View.class && c != ViewGroup.class; c = c.getSuperclass()) {
+			try {
+				c.getDeclaredMethod(name, parameterTypes);
+				return false;
+			} catch (NoSuchMethodException e) {
+			} catch (LinkageError e) { // a signature of the class names a class that is missing: take it as handling
+				return false;
+			}
+		}
+		return true;
+	}
+
 	@Export
 	public boolean isClickable() {
 		return (mViewFlags & CLICKABLE) == CLICKABLE;

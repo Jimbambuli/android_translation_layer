@@ -521,6 +521,29 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 	snapshot_in_progress--;
 }
 
+/* GTK picks the widget under the pointer with contains(): a view that lets the pointer through to the views
+ * below it on AOSP (View.letsPointerThrough()) is no target, so that GTK picks the widget below it. The root
+ * view, which dispatches the events in Java, always is. */
+gboolean wrapper_widget_lets_pointer_through(WrapperWidget *wrapper)
+{
+	if (wrapper->touch_root || !wrapper->jobj)
+		return FALSE;
+	JNIEnv *env = get_jni_env();
+	gboolean ret = J__View__letsPointerThrough(env, wrapper->jobj);
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionDescribe(env);
+		(*env)->ExceptionClear(env);
+		return FALSE;
+	}
+	return ret;
+}
+
+static gboolean wrapper_widget_contains(GtkWidget *widget, double x, double y)
+{
+	return !wrapper_widget_lets_pointer_through(WRAPPER_WIDGET(widget)) &&
+	       GTK_WIDGET_CLASS(wrapper_widget_parent_class)->contains(widget, x, y);
+}
+
 static void wrapper_widget_class_init(WrapperWidgetClass *class)
 {
 	GObjectClass *object_class = G_OBJECT_CLASS(class);
@@ -532,6 +555,7 @@ static void wrapper_widget_class_init(WrapperWidgetClass *class)
 	widget_class->measure = wrapper_widget_measure;
 	widget_class->size_allocate = wrapper_widget_allocate;
 	widget_class->snapshot = wrapper_widget_snapshot;
+	widget_class->contains = wrapper_widget_contains;
 
 	object_class->set_property = wrapper_widget_set_property;
 	object_class->get_property = wrapper_widget_get_property;
@@ -1193,6 +1217,8 @@ void wrapper_widget_set_background(WrapperWidget *wrapper, GdkPaintable *paintab
 		/* AOSP View.drawBackground(): the background gets the bounds of the view, whatever its
 		 * intrinsic size; GtkPicture would keep the aspect ratio of the drawable's intrinsic size */
 		gtk_picture_set_content_fit(GTK_PICTURE(wrapper->background), GTK_CONTENT_FIT_FILL);
+		/* the view takes the pointer's events, not its background (wrapper_widget_contains()) */
+		gtk_widget_set_can_target(wrapper->background, FALSE);
 		gtk_widget_insert_after(wrapper->background, GTK_WIDGET(wrapper), NULL);
 	}
 	gtk_picture_set_paintable(GTK_PICTURE(wrapper->background), paintable);
