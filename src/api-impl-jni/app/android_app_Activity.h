@@ -15,6 +15,10 @@ GtkWidget *activity_pages_new(void);
 /* AtlPages, the activities' windows (see doc/activity-windows.md), and its visible page on top (input and focus) */
 GtkWidget *activity_pages_stack(void);
 GtkWidget *activity_pages_top(void);
+/* the window of a dialog of the activity: a page of AtlPages above the activity's (Dialog.show(), dismiss()) */
+void activity_pages_add_dialog(JNIEnv *env, jobject activity, GtkWidget *page, jobject window_jobj);
+void activity_pages_remove_dialog(JNIEnv *env, GtkWidget *page);
+gboolean activity_pages_has(GtkWidget *page);
 void current_activity_back_pressed(void);
 /* the keys that reach the app's window go to the shown activity (Window.dispatchKeyEventFromNative()) */
 void activity_window_add_key_controller(GtkWindow *window);

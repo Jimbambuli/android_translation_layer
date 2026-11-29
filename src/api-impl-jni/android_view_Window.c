@@ -7,6 +7,8 @@
 
 JNIEXPORT void JNICALL Java_android_view_Window_set_1title(JNIEnv *env, jobject this, jlong window, jstring title_jstr)
 {
+	if (!GTK_IS_WINDOW(_PTR(window))) // a dialog's window in the app's window (android_app_Dialog.c) has no caption
+		return;
 	GtkWindow *gtk_window = GTK_WINDOW(_PTR(window));
 	const char *title = (*env)->GetStringUTFChars(env, title_jstr, NULL);
 	gtk_window_set_title(gtk_window, title);
@@ -40,6 +42,11 @@ JNIEXPORT void JNICALL Java_android_view_Window_take_1input_1queue(JNIEnv *env, 
 
 JNIEXPORT void JNICALL Java_android_view_Window_set_1layout(JNIEnv *env, jobject this, jlong window, jint width, jint height)
 {
+	if (!GTK_IS_WINDOW(_PTR(window))) { // a dialog's window in the app's window: AtlPages lays it out anew
+		if (window)
+			gtk_widget_queue_resize(GTK_WIDGET(_PTR(window)));
+		return;
+	}
 	GtkWindow *gtk_window = GTK_WINDOW(_PTR(window));
 	if (width > 0 && height > 0)
 		gtk_window_set_default_size(gtk_window, width, height);
@@ -52,7 +59,8 @@ JNIEXPORT void JNICALL Java_android_view_Window_set_1jobject(JNIEnv *env, jclass
 
 JNIEXPORT void JNICALL Java_android_view_Window_remove_1gtk_1background(JNIEnv *env, jobject this, jlong window)
 {
-	gtk_widget_add_css_class(GTK_WIDGET(_PTR(window)), "ATL-no-background");
+	if (GTK_IS_WINDOW(_PTR(window)))
+		gtk_widget_add_css_class(GTK_WIDGET(_PTR(window)), "ATL-no-background");
 }
 
 #define FLOAT_TO_POINTER(f) GINT_TO_POINTER(*(uint32_t *)(&f))

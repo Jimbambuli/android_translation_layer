@@ -37,7 +37,6 @@ public class Dialog implements Window.Callback, DialogInterface, KeyEvent.Callba
 	protected long nativePtr;
 
 	protected native long nativeInit(long decor_view);
-	private native void nativeSetTitle(long ptr, String title);
 	private native void nativeSetContentView(long ptr, long widget);
 	private native void nativeShow(long ptr);
 	private native void nativeClose(long ptr);
@@ -98,6 +97,7 @@ public class Dialog implements Window.Callback, DialogInterface, KeyEvent.Callba
 				break;
 			}
 		}
+		inAppWindow = ownerActivity != null;
 		window = new Window(this.context, this);
 		nativePtr = nativeInit(window.getDecorView().gtkWidget());
 
@@ -153,12 +153,23 @@ public class Dialog implements Window.Callback, DialogInterface, KeyEvent.Callba
 		setContentView(view);
 	}
 
+	/* AOSP: the window's title, which the title view of a floating window's decor shows (Window.setTitle()) */
 	public void setTitle(CharSequence title) {
-		nativeSetTitle(nativePtr, String.valueOf(title));
+		window.setTitle(title);
+		window.getAttributes().setTitle(title);
 	}
 
 	public void setTitle(int titleId) {
-		nativeSetTitle(nativePtr, context.getString(titleId));
+		setTitle(context.getText(titleId));
+	}
+
+	/* The window of a dialog of an activity is in the activity's window (AtlPages, android_app_Dialog.c), as on AOSP,
+	 * where it belongs to the activity's window token; AtlPages lays it out with Window.layoutFloating() and dims
+	 * behind it. One without an activity (an input method's, a Presentation) is a desktop window of its own. */
+	private boolean inAppWindow;
+
+	public boolean inAppWindow() {
+		return inAppWindow;
 	}
 
 	public final void setOwnerActivity(Activity activity) {
@@ -377,6 +388,8 @@ public class Dialog implements Window.Callback, DialogInterface, KeyEvent.Callba
 	 * desiredWindowWidth/Height are the app's window (getWindowBoundsInsetSystemBars()); ATL keeps
 	 * its own width for a window that does not wrap its width (windowWidthFraction). */
 	private void performTraversals() {
+		if (inAppWindow)
+			return; // AtlPages lays the window out
 		LayoutParams lp = getWindow().getAttributes();
 		View host = getWindow().getDecorView();
 		Rect frame = new Rect();
@@ -538,6 +551,8 @@ public class Dialog implements Window.Callback, DialogInterface, KeyEvent.Callba
 	/* The dim (FLAG_DIM_BEHIND) belongs to the dialog's window, as on AOSP: it comes with the window
 	 * and goes with it, whichever way the window goes (dismiss(), hide(), the activity destroyed). */
 	private void setDimmed(float amount, int duration) {
+		if (inAppWindow)
+			return; // AtlPages dims behind the window (Window.getDimBehind())
 		boolean dim = amount > 0;
 		if (dim == dimming)
 			return;
@@ -791,7 +806,11 @@ public class Dialog implements Window.Callback, DialogInterface, KeyEvent.Callba
 	}
 
 	@Override
-	public void onWindowAttributesChanged(LayoutParams params) {}
+	/* AOSP: WindowManager.updateViewLayout() of the shown window, which AtlPages lays out anew */
+	public void onWindowAttributesChanged(LayoutParams params) {
+		if (inAppWindow && window != null)
+			window.set_layout(window.native_window, params.width, params.height);
+	}
 
 	@Override
 	public void onWindowFocusChanged(boolean hasFocus) {}

@@ -166,8 +166,10 @@ static void ghost_start(GtkWidget *what, gboolean below)
  * and focus; presses next to a floating top page go to it as well (on_touch_outside()). */
 
 typedef struct {
-	jobject window; /* android.view.Window of the page's activity (global reference) */
+	jobject window; /* android.view.Window of the page's activity or dialog (global reference) */
 	gboolean floating; /* windowIsFloating */
+	/* the window of a dialog: the page of the activity it belongs to (only compared), NULL for an activity's */
+	GtkWidget *owner;
 } PageInfo;
 
 static void page_info_free(gpointer data)
@@ -205,7 +207,7 @@ static void atl_pages_measure(GtkWidget *widget, GtkOrientation orientation, int
 	*minimum = *natural = 0;
 	for (GtkWidget *child = gtk_widget_get_first_child(widget); child; child = gtk_widget_get_next_sibling(child)) {
 		PageInfo *info = page_info(child);
-		if (!info || info->floating || !gtk_widget_get_visible(child))
+		if (!info || info->floating || info->owner || !gtk_widget_get_visible(child))
 			continue;
 		int child_minimum, child_natural;
 		gtk_widget_measure(child, orientation, for_size, &child_minimum, &child_natural, NULL, NULL);
@@ -221,7 +223,7 @@ static void atl_pages_size_allocate(GtkWidget *widget, int width, int height, in
 		PageInfo *info = page_info(child);
 		if (!info || !gtk_widget_get_child_visible(child))
 			continue;
-		if (!info->floating) {
+		if (!info->floating && !info->owner) {
 			gtk_widget_allocate(child, width, height, -1, NULL);
 			continue;
 		}
@@ -569,15 +571,36 @@ static void pages_update(JNIEnv *env, GtkWidget *shown)
 		GtkWidget *page = get_decor_view(env, l->data);
 		if (gtk_widget_get_parent(page) != pages)
 			continue;
-		if ((prev ? gtk_widget_get_next_sibling(prev) : gtk_widget_get_first_child(pages)) != page)
-			gtk_widget_insert_after(page, pages, prev);
-		prev = page;
+		/* the windows of its dialogs right above it, in the order they were shown */
+		GList *group = g_list_prepend(NULL, page);
+		for (GtkWidget *child = gtk_widget_get_first_child(pages); child; child = gtk_widget_get_next_sibling(child))
+			if (page_info(child) && page_info(child)->owner == page)
+				group = g_list_prepend(group, child);
+		group = g_list_reverse(group);
+		for (GList *g = group; g; g = g->next) {
+			if ((prev ? gtk_widget_get_next_sibling(prev) : gtk_widget_get_first_child(pages)) != g->data)
+				gtk_widget_insert_after(g->data, pages, prev);
+			prev = g->data;
+		}
+		g_list_free(group);
 	}
+	/* a dialog's window is visible with its activity's */
+	for (GtkWidget *child = gtk_widget_get_first_child(pages); child; child = gtk_widget_get_next_sibling(child)) {
+		PageInfo *info = page_info(child);
+		if (!info)
+			continue;
+		gboolean shown = g_list_find(visible, info->owner ? info->owner : child) != NULL;
+		gtk_widget_set_child_visible(child, shown);
+	}
+	g_list_free(visible);
+	visible = NULL; /* now in the order of the windows, top first */
+	for (GtkWidget *child = gtk_widget_get_last_child(pages); child; child = gtk_widget_get_prev_sibling(child))
+		if (page_info(child) && gtk_widget_get_child_visible(child))
+			visible = g_list_append(visible, child);
 	self->top = visible ? visible->data : NULL;
 	for (GtkWidget *child = gtk_widget_get_first_child(pages); child; child = gtk_widget_get_next_sibling(child)) {
 		if (!page_info(child))
 			continue;
-		gtk_widget_set_child_visible(child, g_list_find(visible, child) != NULL);
 		gtk_widget_set_can_target(child, child == self->top);
 		gtk_widget_set_can_focus(child, child == self->top);
 	}
@@ -641,6 +664,67 @@ static void pages_show(JNIEnv *env, GtkWidget *page)
 			grab_focus_in_place(last_focus);
 		g_object_unref(last_focus);
 	}
+}
+
+/* Dialog.show(): the dialog's window (its decor view) is a page of AtlPages, like AOSP's window of a dialog, which
+ * belongs to the window token of its activity and lies in its task above the activity's window: right above the
+ * activity's page and the windows of its dialogs shown before, visible with the activity's page, laid out with
+ * Window.layoutFloating() (its attributes: a BottomSheetDialog fills the window, an AlertDialog is wrapped and
+ * centred). On top it gets the input, the keys and the focus, and its FLAG_DIM_BEHIND dims what is below it. */
+void activity_pages_add_dialog(JNIEnv *env, jobject activity, GtkWidget *page, jobject window_jobj)
+{
+	if (!pages || gtk_widget_get_parent(page) == pages)
+		return;
+	PageInfo *info = g_new0(PageInfo, 1);
+	info->window = (*env)->NewGlobalRef(env, window_jobj);
+	info->floating = _GET_BOOL_FIELD(window_jobj, "isFloating");
+	info->owner = get_decor_view(env, activity);
+	g_object_set_data_full(G_OBJECT(page), "atl-page", info, page_info_free);
+	gtk_widget_set_child_visible(page, FALSE);
+	gtk_widget_insert_before(page, pages, NULL);
+	/* a new window gets the focus: the first focusable view (gtk_window_present() of the former dialog window) */
+	pages_show(env, page);
+	GtkRoot *root = gtk_widget_get_root(pages);
+	GtkWidget *focus = root ? gtk_root_get_focus(root) : NULL;
+	if (ATL_PAGES(pages)->top == page && !(focus && gtk_widget_is_ancestor(focus, page)))
+		gtk_widget_child_focus(page, GTK_DIR_TAB_FORWARD);
+}
+
+/* the dialog's window removed (dismiss(), hide()); the page below gets its focus back in place (pages_show()) */
+void activity_pages_remove_dialog(JNIEnv *env, GtkWidget *page)
+{
+	if (!pages || gtk_widget_get_parent(page) != pages)
+		return;
+	GtkRoot *root = gtk_widget_get_root(pages);
+	GtkWidget *focus = root ? gtk_root_get_focus(root) : NULL;
+	gboolean had_focus = focus && gtk_widget_is_ancestor(focus, page);
+	if (had_focus)
+		gtk_root_set_focus(root, NULL);
+	gtk_widget_unparent(page);
+	g_object_set_data(G_OBJECT(page), "atl-page", NULL);
+	pages_update(env, NULL);
+	GtkWidget *top = ATL_PAGES(pages)->top;
+	GWeakRef *ref = top ? g_object_get_data(G_OBJECT(top), "atl-last-focus") : NULL;
+	GtkWidget *last_focus = had_focus && ref ? g_weak_ref_get(ref) : NULL;
+	if (last_focus) {
+		if (gtk_widget_is_ancestor(last_focus, top))
+			grab_focus_in_place(last_focus);
+		g_object_unref(last_focus);
+	}
+}
+
+gboolean activity_pages_has(GtkWidget *page)
+{
+	return pages && gtk_widget_get_parent(page) == pages;
+}
+
+/* the window that gets the keys: the top page's, a dialog's or the shown activity's (a local reference) */
+static jobject key_window_jobj(JNIEnv *env)
+{
+	GtkWidget *top = activity_pages_top();
+	if (top && page_info(top)->owner)
+		return (*env)->NewLocalRef(env, page_info(top)->window);
+	return _GET_OBJ_FIELD(activity_current, "window", "Landroid/view/Window;");
 }
 
 static void activity_focus(JNIEnv *env, jobject activity)
@@ -1053,7 +1137,7 @@ static gboolean on_touch_outside(GtkEventControllerLegacy *controller, GdkEvent 
 	else
 		return FALSE;
 	GtkWidget *page = activity_pages_top();
-	if (!page || !page_info(page)->floating || !WRAPPER_IS_WIDGET(page))
+	if (!page || !(page_info(page)->floating || page_info(page)->owner) || !WRAPPER_IS_WIDGET(page))
 		return FALSE;
 	GtkNative *native = gtk_widget_get_native(page);
 	double x, y, nx, ny;
@@ -1082,7 +1166,7 @@ static gboolean dispatch_window_key(JNIEnv *env, int action, int code, int repea
 {
 	if (!activity_current)
 		return FALSE;
-	jobject window_jobj = _GET_OBJ_FIELD(activity_current, "window", "Landroid/view/Window;");
+	jobject window_jobj = key_window_jobj(env);
 	jlong now = g_get_monotonic_time() / 1000;
 	J__InputTrace__key(env, code, action);
 	jobject event = J_new__KeyEvent__full(env, down_time ? down_time : now, now, action, code, repeat, meta,
@@ -1201,7 +1285,7 @@ int activity_dispatch_device_key(JNIEnv *env, jobject event)
 
 	gboolean handled;
 	if (target == window) {
-		jobject window_jobj = _GET_OBJ_FIELD(activity_current, "window", "Landroid/view/Window;");
+		jobject window_jobj = key_window_jobj(env);
 		handled = J__Window__dispatchKeyEventFromNative(env, window_jobj, event);
 		(*env)->DeleteLocalRef(env, window_jobj);
 	} else {
@@ -1250,7 +1334,14 @@ int activity_dispatch_device_motion(JNIEnv *env, jobject event)
 		target = window;
 	if (!gtk_window_is_active(target))
 		return -1;
-	jobject callback = target == window ? (*env)->NewLocalRef(env, activity_current) : dialog_get_jobj(target);
+	jobject callback;
+	if (target == window) {
+		jobject window_jobj = key_window_jobj(env);
+		callback = (*env)->CallObjectMethod(env, window_jobj, _METHOD(_CLASS(window_jobj), "getCallback", "()Landroid/view/Window$Callback;"));
+		(*env)->DeleteLocalRef(env, window_jobj);
+	} else {
+		callback = dialog_get_jobj(target);
+	}
 	if (!callback)
 		return FALSE;
 	gboolean handled = (*env)->CallBooleanMethod(env, callback, _METHOD(_CLASS(callback), "dispatchGenericMotionEvent", "(Landroid/view/MotionEvent;)Z"), event);

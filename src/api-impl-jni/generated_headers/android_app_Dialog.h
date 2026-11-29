@@ -25,14 +25,6 @@ JNIEXPORT jlong JNICALL Java_android_app_Dialog_nativeInit
 
 /*
  * Class:     android_app_Dialog
- * Method:    nativeSetTitle
- * Signature: (JLjava/lang/String;)V
- */
-JNIEXPORT void JNICALL Java_android_app_Dialog_nativeSetTitle
-  (JNIEnv *, jobject, jlong, jstring);
-
-/*
- * Class:     android_app_Dialog
  * Method:    nativeSetContentView
  * Signature: (JJ)V
  */

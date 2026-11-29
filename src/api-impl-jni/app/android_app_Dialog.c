@@ -148,9 +148,30 @@ static void remove_touch_outside(GtkWindow *dialog)
 	g_object_set_data(G_OBJECT(dialog), "touch-outside", NULL);
 }
 
+/* A dialog of an activity is a window of the activity's task, as on AOSP (the window token of the activity): its decor
+ * view becomes a page of AtlPages above the activity's when it is shown (activity_pages_add_dialog()), inside the
+ * app's window. A dialog without an activity (an input method's, a Presentation on another display) is a desktop
+ * window of its own. */
+static gboolean is_page(jlong ptr)
+{
+	return !GTK_IS_WINDOW(_PTR(ptr));
+}
+
 JNIEXPORT jlong JNICALL Java_android_app_Dialog_nativeInit(JNIEnv *env, jobject this, jlong decor_view_ptr)
 {
 	GtkWidget *decor_view = GTK_WIDGET(_PTR(decor_view_ptr));
+	jobject owner = _GET_OBJ_FIELD(this, "ownerActivity", "Landroid/app/Activity;");
+	if (owner && activity_pages_stack()) {
+		(*env)->DeleteLocalRef(env, owner);
+		GtkWidget *page = gtk_widget_get_parent(decor_view);
+		jobject ref = _REF(this);
+		/* Escape to the dialog after the views, the window's keys go to it (key_window_jobj()) */
+		GtkEventController *controller = gtk_event_controller_key_new();
+		g_signal_connect(controller, "key-pressed", G_CALLBACK(on_key_pressed), ref);
+		g_signal_connect(controller, "key-released", G_CALLBACK(on_key_released), ref);
+		gtk_widget_add_controller(page, controller);
+		return _INTPTR(g_object_ref(page));
+	}
 	GtkWidget *dialog = gtk_window_new();
 	gtk_window_set_transient_for(GTK_WINDOW(dialog), window);
 	/* an Android dialog is part of the app's window: without decorations of its own (the content
@@ -172,14 +193,6 @@ JNIEXPORT jlong JNICALL Java_android_app_Dialog_nativeInit(JNIEnv *env, jobject 
 	return _INTPTR(g_object_ref(dialog));
 }
 
-JNIEXPORT void JNICALL Java_android_app_Dialog_nativeSetTitle(JNIEnv *env, jobject this, jlong ptr, jstring title)
-{
-	GtkWindow *dialog = GTK_WINDOW(_PTR(ptr));
-	const char *nativeTitle = (*env)->GetStringUTFChars(env, title, NULL);
-	gtk_window_set_title(dialog, nativeTitle);
-	(*env)->ReleaseStringUTFChars(env, title, nativeTitle);
-}
-
 JNIEXPORT void JNICALL Java_android_app_Dialog_nativeSetContentView(JNIEnv *env, jobject this, jlong ptr, jlong widget_ptr)
 {
 	GtkWindow *dialog = GTK_WINDOW(_PTR(ptr));
@@ -190,6 +203,14 @@ JNIEXPORT void JNICALL Java_android_app_Dialog_nativeSetContentView(JNIEnv *env,
 
 JNIEXPORT void JNICALL Java_android_app_Dialog_nativeShow(JNIEnv *env, jobject this, jlong ptr)
 {
+	if (is_page(ptr)) {
+		jobject owner = _GET_OBJ_FIELD(this, "ownerActivity", "Landroid/app/Activity;");
+		jobject window_jobj = _GET_OBJ_FIELD(this, "window", "Landroid/view/Window;");
+		activity_pages_add_dialog(env, owner, GTK_WIDGET(_PTR(ptr)), window_jobj);
+		(*env)->DeleteLocalRef(env, window_jobj);
+		(*env)->DeleteLocalRef(env, owner);
+		return;
+	}
 	GtkWindow *dialog = GTK_WINDOW(_PTR(ptr));
 	/* the dialog is in touch mode (no focus shown) if the app window is */
 	gtk_window_set_focus_visible(dialog, gtk_window_get_focus_visible(window));
@@ -199,6 +220,10 @@ JNIEXPORT void JNICALL Java_android_app_Dialog_nativeShow(JNIEnv *env, jobject t
 
 JNIEXPORT void JNICALL Java_android_app_Dialog_nativeClose(JNIEnv *env, jobject this, jlong ptr)
 {
+	if (is_page(ptr)) {
+		activity_pages_remove_dialog(env, GTK_WIDGET(_PTR(ptr)));
+		return;
+	}
 	GtkWindow *dialog = GTK_WINDOW(_PTR(ptr));
 	remove_touch_outside(dialog);
 	/* not gtk_window_close(): it emits close-request, which dismisses the dialog again */
@@ -207,6 +232,8 @@ JNIEXPORT void JNICALL Java_android_app_Dialog_nativeClose(JNIEnv *env, jobject 
 
 JNIEXPORT jboolean JNICALL Java_android_app_Dialog_nativeIsShowing(JNIEnv *env, jobject this, jlong ptr)
 {
+	if (is_page(ptr))
+		return activity_pages_has(GTK_WIDGET(_PTR(ptr)));
 	GtkWindow *dialog = GTK_WINDOW(_PTR(ptr));
 	return gtk_widget_is_visible(GTK_WIDGET(dialog));
 }

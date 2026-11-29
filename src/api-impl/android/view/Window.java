@@ -45,7 +45,9 @@ public class Window {
 	private boolean mContentParentExplicitlySet = false;
 
 	public ViewTreeObserver view_tree_observer = null;
-	private WindowManager.LayoutParams params = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, 0, 0, 0);
+	/* AOSP: Window.mWindowAttributes = new WindowManager.LayoutParams(), MATCH_PARENT; a floating window wraps its
+	 * content (installDecor()) */
+	private WindowManager.LayoutParams params = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, 0, 0, 0);
 
 	public static interface Callback {
 		public void onContentChanged();
@@ -830,9 +832,10 @@ public class Window {
 		isFloating = floating;
 		isTranslucent = a.getBoolean(com.android.internal.R.styleable.Window_windowIsTranslucent, false);
 		final int flagsToUpdate = (WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR) & ~forcedWindowFlags;
-		if (floating)
-			setFlags(0, flagsToUpdate); // AOSP sets the size to WRAP_CONTENT as well; ATL's dialogs size themselves
-		else
+		if (floating) {
+			setLayout(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT);
+			setFlags(0, flagsToUpdate);
+		} else
 			setFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR, flagsToUpdate);
 		/* the features of the theme, as PhoneWindow.generateLayout() asks for them */
 		if (a.getBoolean(com.android.internal.R.styleable.Window_windowNoTitle, false))
@@ -873,12 +876,12 @@ public class Window {
 			decorView.addView(root, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			mContentParent = decorView.findViewById(android.R.id.content);
 			installDecorContentParent();
-		} else if (floating && callback instanceof android.app.Activity
+		} else if (floating && (callback instanceof android.app.Activity || callback instanceof android.app.Dialog && ((android.app.Dialog)callback).inAppWindow())
 		           && (mFeatures & ((1 << FEATURE_NO_TITLE) | (1 << FEATURE_LEFT_ICON) | (1 << FEATURE_RIGHT_ICON) | (1 << FEATURE_CUSTOM_TITLE))) == 0
 		           && ((mFeatures & ((1 << FEATURE_PROGRESS) | (1 << FEATURE_INDETERMINATE_PROGRESS))) == 0 || (mFeatures & (1 << FEATURE_ACTION_BAR)) != 0)) {
 			/* AOSP PhoneWindow.generateLayout(): a floating window with a title gets the theme's dialogTitleDecorLayout,
-			 * and the title view shows the window's title (installDecor()). Only for activities: an android.app.Dialog
-			 * is a desktop window of its own in ATL, with the title in the desktop's caption (Dialog.setTitle()). */
+			 * and the title view shows the window's title (installDecor()). For the windows in the app's window: a
+			 * dialog without an activity is a desktop window of its own, with the title in the desktop's caption. */
 			final TypedValue tv = new TypedValue();
 			if (context.getTheme().resolveAttribute(com.android.internal.R.attr.dialogTitleDecorLayout, tv, true) && tv.resourceId != 0) {
 				decorView.setId(View.NO_ID);
