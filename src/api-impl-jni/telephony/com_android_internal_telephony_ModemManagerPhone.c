@@ -127,8 +127,9 @@ static gboolean subscribe_idle(gpointer data)
 	/* in the main context: the signals arrive there */
 	g_dbus_connection_signal_subscribe(system_bus, MM_NAME, "org.freedesktop.DBus.ObjectManager", NULL, MM_PATH, NULL,
 	                                   G_DBUS_SIGNAL_FLAGS_NONE, on_changed, NULL, NULL);
+	/* any object of ModemManager: PropertiesChanged's arg0 is the interface name, so match its namespace */
 	g_dbus_connection_signal_subscribe(system_bus, MM_NAME, "org.freedesktop.DBus.Properties", "PropertiesChanged",
-	                                   MM_PATH, NULL, G_DBUS_SIGNAL_FLAGS_MATCH_ARG0_PATH, on_changed, NULL, NULL);
+	                                   NULL, MM_NAME, G_DBUS_SIGNAL_FLAGS_MATCH_ARG0_NAMESPACE, on_changed, NULL, NULL);
 	g_dbus_connection_signal_subscribe(system_bus, MM_NAME, MM_NAME ".Modem.Messaging", "Added", NULL, NULL,
 	                                   G_DBUS_SIGNAL_FLAGS_NONE, on_sms_added, NULL, NULL);
 	g_dbus_connection_signal_subscribe(system_bus, "org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged",
