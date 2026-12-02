@@ -120,7 +120,7 @@ static void report(struct session *s, const char *result, gboolean done)
 	jclass class = (*env)->GetObjectClass(env, s->listener);
 	jmethodID method = (*env)->GetMethodID(env, class, "onStatus", "(Ljava/lang/String;Z)V");
 	jstring result_jstr = (*env)->NewStringUTF(env, result);
-	(*env)->CallVoidMethod(env, s->listener, method, result_jstr, done);
+	(*env)->CallVoidMethod(env, s->listener, method, result_jstr, done ? JNI_TRUE : JNI_FALSE);
 	if ((*env)->ExceptionCheck(env))
 		(*env)->ExceptionDescribe(env);
 	(*env)->DeleteLocalRef(env, result_jstr);

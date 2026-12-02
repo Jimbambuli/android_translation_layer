@@ -730,7 +730,7 @@ static void mouse_target_changed_cb(WebKitWebView *web_view, WebKitHitTestResult
 	jstring jlink = link ? _JSTRING(link) : NULL;
 	jstring jlabel = label ? _JSTRING(label) : NULL;
 	jstring jimage = image ? _JSTRING(image) : NULL;
-	J__WebView__internalHitTest(env, this, jlink, jlabel, jimage, webkit_hit_test_result_context_is_editable(hit_test_result));
+	J__WebView__internalHitTest(env, this, jlink, jlabel, jimage, !!webkit_hit_test_result_context_is_editable(hit_test_result));
 	if ((*env)->ExceptionCheck(env)) {
 		(*env)->ExceptionDescribe(env);
 		(*env)->ExceptionClear(env);
@@ -1032,7 +1032,7 @@ static gboolean run_file_chooser_cb(WebKitWebView *web_view, WebKitFileChooserRe
 	jobjectArray types = (*env)->NewObjectArray(env, count, (*env)->FindClass(env, "java/lang/String"), NULL);
 	for (guint i = 0; i < count; i++)
 		(*env)->SetObjectArrayElement(env, types, i, _JSTRING(mime_types[i]));
-	J__WebView__internalShowFileChooser(env, this, _INTPTR(g_object_ref(request)), webkit_file_chooser_request_get_select_multiple(request), types);
+	J__WebView__internalShowFileChooser(env, this, _INTPTR(g_object_ref(request)), !!webkit_file_chooser_request_get_select_multiple(request), types);
 	if ((*env)->ExceptionCheck(env)) {
 		(*env)->ExceptionDescribe(env);
 		(*env)->ExceptionClear(env);
@@ -1111,8 +1111,8 @@ static gboolean permission_request_cb(WebKitWebView *web_view, WebKitPermissionR
 	} else {
 		WebKitUserMediaPermissionRequest *media_request = WEBKIT_USER_MEDIA_PERMISSION_REQUEST(request);
 		J__WebView__internalPermissionRequest(env, this, _INTPTR(g_object_ref(request)), _JSTRING(origin),
-		                                      webkit_user_media_permission_is_for_video_device(media_request),
-		                                      webkit_user_media_permission_is_for_audio_device(media_request));
+		                                      !!webkit_user_media_permission_is_for_video_device(media_request),
+		                                      !!webkit_user_media_permission_is_for_audio_device(media_request));
 	}
 	if ((*env)->ExceptionCheck(env)) {
 		(*env)->ExceptionDescribe(env);
@@ -1164,7 +1164,7 @@ static gboolean geolocation_start_cb(WebKitGeolocationManager *manager, gpointer
 	JNIEnv *env = get_jni_env();
 	jclass class = (*env)->GetObjectClass(env, geolocation_provider);
 	(*env)->CallVoidMethod(env, geolocation_provider, (*env)->GetMethodID(env, class, "start", "(JZ)V"), _INTPTR(manager),
-	                       webkit_geolocation_manager_get_enable_high_accuracy(manager));
+	                       webkit_geolocation_manager_get_enable_high_accuracy(manager) ? JNI_TRUE : JNI_FALSE);
 	if ((*env)->ExceptionCheck(env)) {
 		(*env)->ExceptionDescribe(env);
 		(*env)->ExceptionClear(env);
@@ -1271,7 +1271,7 @@ static gboolean user_message_received_cb(WebKitWebView *web_view, WebKitUserMess
 	jobject this = webview_jobject(env, wrapper);
 	if (!this)
 		return TRUE;
-	J__WebView__internalWebMessage(env, this, _JSTRING(name), _JSTRING(data), _JSTRING(origin), main_frame, (jlong)frame, (jlong)document);
+	J__WebView__internalWebMessage(env, this, _JSTRING(name), _JSTRING(data), _JSTRING(origin), main_frame ? JNI_TRUE : JNI_FALSE, (jlong)frame, (jlong)document);
 	if ((*env)->ExceptionCheck(env)) {
 		(*env)->ExceptionDescribe(env);
 		(*env)->ExceptionClear(env);

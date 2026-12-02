@@ -206,7 +206,7 @@ static void report_tag(JNIEnv *env, jobject listener, GVariant *objects, const c
 	jstring protocol_jstr = (*env)->NewStringUTF(env, protocol ?: "");
 	g_free(type);
 	g_free(protocol);
-	(*env)->CallVoidMethod(env, listener, method, path_jstr, uid, type_jstr, protocol_jstr, read_only, records, payloads);
+	(*env)->CallVoidMethod(env, listener, method, path_jstr, uid, type_jstr, protocol_jstr, read_only ? JNI_TRUE : JNI_FALSE, records, payloads);
 	if ((*env)->ExceptionCheck(env))
 		(*env)->ExceptionDescribe(env);
 	(*env)->DeleteLocalRef(env, path_jstr);

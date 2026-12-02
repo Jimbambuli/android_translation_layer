@@ -162,7 +162,7 @@ static jboolean send_drag_event(struct drop_state *state, int action, double x, 
 		}
 	}
 	jboolean ret = (*env)->CallBooleanMethod(env, state->window, _METHOD(_CLASS(state->window), "handleDragEvent", "(IFF[Ljava/lang/String;Z)Z"),
-	                                         action, (jfloat)x, (jfloat)y, paths, drop_result);
+	                                         action, (jfloat)x, (jfloat)y, paths, drop_result ? JNI_TRUE : JNI_FALSE);
 	if ((*env)->ExceptionCheck(env)) {
 		(*env)->ExceptionDescribe(env);
 		(*env)->ExceptionClear(env);
