@@ -38,9 +38,11 @@ import com.android.internal.util.ArrayUtils;
 /**
  * Utility methods useful for working with files.
  *
- * Only the part of AOSP's FileUtils that other AOSP classes taken over here use.
+ * Only the part of AOSP's FileUtils that other AOSP classes taken over here or apps use.
  */
 public final class FileUtils {
+	private static final String TAG = "FileUtils";
+
 	private FileUtils() {
 	}
 
@@ -53,6 +55,86 @@ public final class FileUtils {
 	 */
 	public static ParcelFileDescriptor convertToModernFd(FileDescriptor fd) {
 		return null;
+	}
+
+	/**
+	 * Set owner and mode of of given {@link File}.
+	 *
+	 * @param mode to apply through {@code chmod}
+	 * @param uid to apply through {@code chown}, or -1 to leave unchanged
+	 * @param gid to apply through {@code chown}, or -1 to leave unchanged
+	 * @return 0 on success, otherwise errno.
+	 * @hide
+	 */
+	public static int setPermissions(File path, int mode, int uid, int gid) {
+		return setPermissions(path.getAbsolutePath(), mode, uid, gid);
+	}
+
+	/**
+	 * Set owner and mode of of given path.
+	 *
+	 * @hide
+	 */
+	public static int setPermissions(String path, int mode, int uid, int gid) {
+		try {
+			android.system.Os.chmod(path, mode);
+		} catch (android.system.ErrnoException e) {
+			Log.w(TAG, "Failed to chmod(" + path + ")", e);
+			return e.errno;
+		}
+
+		if (uid >= 0 || gid >= 0) {
+			try {
+				android.system.Os.chown(path, uid, gid);
+			} catch (android.system.ErrnoException e) {
+				Log.w(TAG, "Failed to chown(" + path + ")", e);
+				return e.errno;
+			}
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Set owner and mode of of given {@link FileDescriptor}.
+	 *
+	 * @hide
+	 */
+	public static int setPermissions(FileDescriptor fd, int mode, int uid, int gid) {
+		try {
+			android.system.Os.fchmod(fd, mode);
+		} catch (android.system.ErrnoException e) {
+			Log.w(TAG, "Failed to fchmod()", e);
+			return e.errno;
+		}
+
+		if (uid >= 0 || gid >= 0) {
+			try {
+				android.system.Os.fchown(fd, uid, gid);
+			} catch (android.system.ErrnoException e) {
+				Log.w(TAG, "Failed to fchown()", e);
+				return e.errno;
+			}
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Perform an fsync on the given FileOutputStream. The stream at this
+	 * point must be flushed but not yet closed.
+	 *
+	 * @hide
+	 */
+	public static boolean sync(FileOutputStream stream) {
+		try {
+			if (stream != null) {
+				stream.getFD().sync();
+			}
+			return true;
+		} catch (IOException e) {
+		}
+		return false;
 	}
 
 	/* AOSP FileUtils.contains: file lies in dir or is dir; both resolved by the caller */

@@ -52,6 +52,18 @@ public class PackageInfo implements Parcelable {
 	public String versionName = "v0.FIXME";
 
 	/**
+	 * The revision number of the base APK for this package, as specified by the &lt;manifest&gt; tag's
+	 * android:revisionCode attribute.
+	 */
+	public int baseRevisionCode;
+
+	/**
+	 * The revision number of any split APKs for this package, as specified by the &lt;manifest&gt; tag's
+	 * android:revisionCode attribute. Indexes are a 1:1 mapping against {@link #splitNames}.
+	 */
+	public int[] splitRevisionCodes;
+
+	/**
 	 * The shared user ID name of this package, as specified by the &lt;manifest&gt;
 	 * tag's {@link android.R.styleable#AndroidManifest_sharedUserId sharedUserId}
 	 * attribute.

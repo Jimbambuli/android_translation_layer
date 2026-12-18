@@ -320,6 +320,17 @@ public class ContentResolver {
 
 	public ParcelFileDescriptor openFileDescriptor(Uri uri, String mode) throws FileNotFoundException {
 		String path = mWrapped != null ? null : filePath(uri);
+		if (mWrapped == null && SCHEME_ANDROID_RESOURCE.equals(uri.getScheme())) {
+			/* AOSP: through openAssetFileDescriptor(); a resource stored as a part of the APK is not a whole file */
+			AssetFileDescriptor afd = openAssetFileDescriptor(uri, mode);
+			if (afd.getDeclaredLength() < 0)
+				return afd.getParcelFileDescriptor();
+			try {
+				afd.close();
+			} catch (IOException e) {
+			}
+			throw new FileNotFoundException("Not a whole file");
+		}
 		if (path != null) {
 			return ParcelFileDescriptor.open(new File(path), ParcelFileDescriptor.parseMode(mode));
 		} else {
@@ -337,6 +348,17 @@ public class ContentResolver {
 
 	public AssetFileDescriptor openAssetFileDescriptor(Uri uri, String mode) throws FileNotFoundException {
 		String path = mWrapped != null ? null : filePath(uri);
+		if (mWrapped == null && SCHEME_ANDROID_RESOURCE.equals(uri.getScheme())) {
+			/* AOSP: a resource of a package, read only */
+			if (!"r".equals(mode))
+				throw new FileNotFoundException("Can't write resources: " + uri);
+			OpenResourceIdResult r = getResourceId(uri);
+			try {
+				return r.r.openRawResourceFd(r.id);
+			} catch (Resources.NotFoundException ex) {
+				throw new FileNotFoundException("Resource does not exist: " + uri);
+			}
+		}
 		if (path != null) {
 			return new AssetFileDescriptor(ParcelFileDescriptor.open(new File(path), ParcelFileDescriptor.parseMode(mode)), 0, AssetFileDescriptor.UNKNOWN_LENGTH);
 		} else {
@@ -367,6 +389,15 @@ public class ContentResolver {
 	}
 
 	public InputStream openInputStream(Uri uri) throws FileNotFoundException {
+		/* AOSP: a resource as a stream of the resources (it may be compressed in the APK) */
+		if (mWrapped == null && SCHEME_ANDROID_RESOURCE.equals(uri.getScheme())) {
+			OpenResourceIdResult r = getResourceId(uri);
+			try {
+				return r.r.openRawResource(r.id);
+			} catch (Resources.NotFoundException ex) {
+				throw new FileNotFoundException("Resource does not exist: " + uri);
+			}
+		}
 		ParcelFileDescriptor fd = openFileDescriptor(uri, "r");
 		return fd != null ? new ParcelFileDescriptor.AutoCloseInputStream(fd) : null;
 	}

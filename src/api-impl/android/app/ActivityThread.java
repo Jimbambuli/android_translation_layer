@@ -13,13 +13,15 @@ public class ActivityThread {
 		return new ActivityThread();
 	}
 	public static String currentPackageName() {
-		return ATLLoadedApp.getPrimaryApplication().pkg.packageName;
+		return ATLLoadedApp.getPrimaryPackage().packageName;
 	}
 	public static String currentProcessName() {
 		return Application.getProcessName();
 	}
+	/* AOSP: mInitialApplication, null until the app is bound; ATL: null while the app is being loaded */
 	public static Application currentApplication() {
-		return ATLLoadedApp.getPrimaryApplication().getApplication();
+		ATLLoadedApp app = ATLLoadedApp.getPrimaryApplicationIfLoaded();
+		return app != null ? app.getApplication() : null;
 	}
 	/* AOSP ActivityThread.getProcessName(): mBoundApplication.processName, the name currentProcessName() returns */
 	public String getProcessName() {

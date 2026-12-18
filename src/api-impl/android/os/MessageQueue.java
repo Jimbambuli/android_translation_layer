@@ -141,6 +141,13 @@ public final class MessageQueue {
 		}
 	}
 
+	/* AOSP's MessageQueue.next(), which native code calls through JNI (GeckoView pumps its thread's queue itself):
+	 * it blocks until a message is due, on the main thread too, where it waits in GLib's main loop */
+	Message next() {
+		Looper main = Looper.getMainLooper();
+		return next(main != null && main.mQueue == this);
+	}
+
 	/* nested: a loop of the app on the main thread (Looper.loop()), which waits in GLib's main loop instead of
 	 * returning to it */
 	Message next(boolean nested) {

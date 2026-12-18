@@ -386,10 +386,29 @@ public class ApplicationInfo extends PackageItemInfo implements android.os.Parce
 	public static final int PRIVATE_FLAG_ISOLATED_SPLIT_LOADING = 1 << 15;
 
 	/**
+	 * Value for {@link #privateFlags}: whether the application can be profiled by the shell user (manifest
+	 * &lt;profileable android:shell="true"&gt;).
+	 * @hide
+	 */
+	public static final int PRIVATE_FLAG_PROFILEABLE_BY_SHELL = 1 << 23;
+
+	/**
+	 * Value for {@link #privateFlagsExt}: whether the application can be profiled, by the shell user or the system.
+	 * @hide
+	 */
+	public static final int PRIVATE_FLAG_EXT_PROFILEABLE = 1 << 0;
+
+	/**
 	 * Private/hidden flags. See {@code PRIVATE_FLAG_...} constants.
 	 * @hide
 	 */
 	public int privateFlags;
+
+	/**
+	 * More private/hidden flags. See {@code PRIVATE_FLAG_EXT_...} constants.
+	 * @hide
+	 */
+	public int privateFlagsExt;
 
 	/**
 	 * The required smallest screen width the application can run on.  If 0,
@@ -587,6 +606,21 @@ public class ApplicationInfo extends PackageItemInfo implements android.os.Parce
 		return (privateFlags & ApplicationInfo.PRIVATE_FLAG_ISOLATED_SPLIT_LOADING) != 0;
 	}
 
+	/**
+	 * Returns whether or not this application can be profiled by the shell user,
+	 * even when running on a device that is running in user mode.
+	 */
+	public boolean isProfileableByShell() {
+		return (privateFlags & PRIVATE_FLAG_PROFILEABLE_BY_SHELL) != 0;
+	}
+
+	/**
+	 * Returns whether this application can be profiled, either by the shell user or the system.
+	 */
+	public boolean isProfileable() {
+		return (privateFlagsExt & PRIVATE_FLAG_EXT_PROFILEABLE) != 0;
+	}
+
 	public boolean hasRtlSupport() {
 		return (flags & FLAG_SUPPORTS_RTL) == FLAG_SUPPORTS_RTL;
 	}
@@ -697,6 +731,7 @@ public class ApplicationInfo extends PackageItemInfo implements android.os.Parce
 		localeConfigRes = orig.localeConfigRes;
 		flags = orig.flags;
 		privateFlags = orig.privateFlags;
+		privateFlagsExt = orig.privateFlagsExt;
 		requiresSmallestWidthDp = orig.requiresSmallestWidthDp;
 		compatibleWidthLimitDp = orig.compatibleWidthLimitDp;
 		largestWidthLimitDp = orig.largestWidthLimitDp;

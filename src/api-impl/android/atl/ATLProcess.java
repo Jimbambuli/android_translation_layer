@@ -75,7 +75,7 @@ public final class ATLProcess {
 	}
 
 	public static String mainProcessName() {
-		ApplicationInfo info = ATLLoadedApp.getPrimaryApplication().pkg.applicationInfo;
+		ApplicationInfo info = ATLLoadedApp.getPrimaryPackage().applicationInfo;
 		return info.processName != null ? info.processName : info.packageName;
 	}
 

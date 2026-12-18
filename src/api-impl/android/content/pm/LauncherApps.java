@@ -187,6 +187,37 @@ public class LauncherApps {
     public void unregisterPackageInstallerSessionCallback(@NonNull PackageInstaller.SessionCallback callback) {
     }
 
+    /* AOSP passes both options to LauncherAppsService; they only change how the system shows archived apps, and
+     * ATL has no archived apps. */
+    public void setArchiveCompatibility(@NonNull ArchiveCompatibilityParams params) {
+        if (params == null)
+            throw new NullPointerException("params");
+    }
+
+    /* AOSP LauncherApps.ArchiveCompatibilityParams */
+    public static class ArchiveCompatibilityParams {
+        private boolean mEnableIconOverlay = true;
+        private boolean mEnableUnarchivalConfirmation = true;
+
+        /** @hide */
+        public boolean isEnableIconOverlay() {
+            return mEnableIconOverlay;
+        }
+
+        /** @hide */
+        public boolean isEnableUnarchivalConfirmation() {
+            return mEnableUnarchivalConfirmation;
+        }
+
+        public void setEnableIconOverlay(boolean enableIconOverlay) {
+            mEnableIconOverlay = enableIconOverlay;
+        }
+
+        public void setEnableUnarchivalConfirmation(boolean enableUnarchivalConfirmation) {
+            mEnableUnarchivalConfirmation = enableUnarchivalConfirmation;
+        }
+    }
+
     /* AOSP LauncherApps.Callback */
     public static abstract class Callback {
         public abstract void onPackageRemoved(String packageName, UserHandle user);

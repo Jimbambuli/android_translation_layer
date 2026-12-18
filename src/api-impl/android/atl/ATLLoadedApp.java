@@ -46,7 +46,13 @@ public final class ATLLoadedApp {
 	public static final Set<String> play_services = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
 	    "com.android.vending", "com.google.android.gms", "com.google.android.gsf")));
 	private static ATLLoadedApp system_application;
-	private static ATLLoadedApp primary_application;
+	private static volatile ATLLoadedApp primary_application;
+	/* while getPrimaryApplication() loads the app: the thread that loads it, and its package once parsed. Code of the
+	 * app runs during the load (its AppComponentFactory) and so does framework code that may ask for the app (a
+	 * styled string of the manifest): like AOSP, where the process knows its package before any of that runs
+	 * (AppBindData) and has no Application yet, they get the package and no Application. */
+	private static Thread primary_loading_thread;
+	private static PackageParser.Package primary_loading_pkg;
 	public final Resources default_resources;
 	public final ClassLoader class_loader;
 	public final PackageParser.Package pkg;
@@ -247,19 +253,47 @@ public final class ATLLoadedApp {
 			Slog.w(TAG, "No primary application defined, using framework-res.apk as fallback");
 			return primary_application = getSystemApplication();
 		}
+		/* only this thread gets here while it loads the app (synchronized): a request from within the load, before
+		 * its package is parsed, would load the app again and again (until the heap is full) */
+		if (primary_loading_thread == Thread.currentThread())
+			throw new IllegalStateException("the primary application was requested while it is being loaded");
 		final int pathsIndex = classLoaderPath.indexOf(':');
+		primary_loading_thread = Thread.currentThread();
 		try {
 			return primary_application = loadFromPath(
 				   pathsIndex == -1 ? classLoaderPath : classLoaderPath.substring(0, pathsIndex),
-				   nativePath, classLoaderPath);
+				   nativePath, classLoaderPath, true);
 		} catch (IOException e) {
 			// Failing to get the primary application should always be an error
 			throw new Error("Failed to parse primary application", e);
+		} finally {
+			primary_loading_thread = null;
+			primary_loading_pkg = null;
 		}
+	}
+
+	/* The primary application, or null while this thread loads it (see primary_loading_thread) */
+	public static ATLLoadedApp getPrimaryApplicationIfLoaded() {
+		ATLLoadedApp app = primary_application;
+		if (app != null || primary_loading_thread == Thread.currentThread())
+			return app;
+		return getPrimaryApplication();
+	}
+
+	/* The package of the primary application; while this thread loads it, the one parsed so far */
+	public static PackageParser.Package getPrimaryPackage() {
+		ATLLoadedApp app = primary_application;
+		if (app == null && primary_loading_thread == Thread.currentThread() && primary_loading_pkg != null)
+			return primary_loading_pkg;
+		return getPrimaryApplication().pkg;
 	}
 
 	@NonNull
 	public static ATLLoadedApp loadFromPath(String mainApk, String nativePath, String classLoaderPath) throws IOException {
+		return loadFromPath(mainApk, nativePath, classLoaderPath, false);
+	}
+
+	private static ATLLoadedApp loadFromPath(String mainApk, String nativePath, String classLoaderPath, boolean primary) throws IOException {
 		final String[] apkPaths = classLoaderPath.split(File.pathSeparator);
 		String ghaxPath = "";
 		if (ATLToggles.ATL_GHAX) {
@@ -293,6 +327,8 @@ public final class ATLLoadedApp {
 		pkg.applicationInfo.sourceDir = mainApk;
 		setSplits(pkg.applicationInfo, mainApk, apkPaths);
 		parseSplitApks(packageParser, pkg, mainApk, classLoader, outError);
+		if (primary)
+			primary_loading_pkg = pkg;
 		return new ATLLoadedApp(track(resources, null), classLoader, pkg);
 	}
 
