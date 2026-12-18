@@ -33,6 +33,14 @@ JNIEXPORT jboolean JNICALL Java_android_os_MessageQueue_nativePollOnce
 
 /*
  * Class:     android_os_MessageQueue
+ * Method:    nativePollNested
+ * Signature: (JI)V
+ */
+JNIEXPORT void JNICALL Java_android_os_MessageQueue_nativePollNested
+  (JNIEnv *, jclass, jlong, jint);
+
+/*
+ * Class:     android_os_MessageQueue
  * Method:    nativeWake
  * Signature: (J)V
  */

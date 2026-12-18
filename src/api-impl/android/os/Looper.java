@@ -110,16 +110,44 @@ public final class Looper {
 		}
 	}
 
+	/* loops of the app running on the main thread (see loop()) */
+	private static int sNestedMainLoops;
+
+	/* ATL: GLib's main loop runs the main thread (android_os_MessageQueue.c). It calls this whenever messages
+	 * are due: they are handled, and it returns once none is due. While a loop of the app runs on the main
+	 * thread, that loop handles them. */
+	@Export
+	public static void dispatchMainMessages() {
+		if (sNestedMainLoops > 0)
+			return;
+		loop(myLooper(), false);
+	}
+
 	/**
 	 * Run the message queue in this thread. Be sure to call
 	 * {@link #quit()} to end the loop.
 	 */
-	@Export
 	public static void loop() {
 		final Looper me = myLooper();
 		if (me == null) {
 			throw new RuntimeException("No Looper; Looper.prepare() wasn't called on this thread.");
 		}
+		if (me != sMainLooper) {
+			loop(me, false);
+			return;
+		}
+		/* The app runs the main thread's loop itself, from a message or a callback (e.g. a crash guard that
+		 * calls Looper.loop() again after each exception). As in AOSP it returns only when the queue quits
+		 * or a message throws; GLib's main loop runs inside it, so the windows keep drawing and get input. */
+		sNestedMainLoops++;
+		try {
+			loop(me, true);
+		} finally {
+			sNestedMainLoops--;
+		}
+	}
+
+	private static void loop(Looper me, boolean nested) {
 		final MessageQueue queue = me.mQueue;
 
 		// Make sure the identity of this thread is that of the local process,
@@ -128,7 +156,7 @@ public final class Looper {
 		//final long ident = Binder.clearCallingIdentity();
 
 		for (;;) {
-			Message msg = queue.next(); // might block
+			Message msg = queue.next(nested); // might block
 			if (msg == null) {
 				// No message indicates that the message queue is quitting.
 				return;

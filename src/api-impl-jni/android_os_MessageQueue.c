@@ -49,7 +49,7 @@ static gboolean dispatch_func(GSource *source, GSourceFunc callback, gpointer us
 	JNIEnv *env;
 	(*jvm)->GetEnv(jvm, (void **)&env, JNI_VERSION_1_6);
 	g_source_set_ready_time(source, -1); // clear previous timeout
-	J__Looper__loop(env);
+	J__Looper__dispatchMainMessages(env);
 	if ((*env)->ExceptionCheck(env)) {
 		/* On Android, an exception that leaves the main looper ends the app: the main thread dies,
 		 * its uncaught exception handler runs and the process is killed. Do the same here. Left
@@ -166,6 +166,30 @@ JNIEXPORT jboolean JNICALL Java_android_os_MessageQueue_nativePollOnce(JNIEnv *e
 
 	/* TODO: what's with the exception stuff */
 	return false;
+}
+
+static gboolean nested_poll_timeout(gpointer user_data)
+{
+	*(guint *)user_data = 0;
+	return G_SOURCE_REMOVE;
+}
+
+/* A loop of the app on the main thread (Looper.loop() from a message or a callback) waits here: one iteration of
+ * GLib's main loop, so that GTK draws and handles input meanwhile. timeout_millis: 0 = do not wait, -1 = until
+ * something happens (nativeWake() wakes it for a new message), else at most that long. The iteration gets a local
+ * frame: the loop of the app may never return, and the local references of the callbacks that run in it would
+ * pile up. */
+JNIEXPORT void JNICALL Java_android_os_MessageQueue_nativePollNested(JNIEnv *env, jclass this, jlong ptr, jint timeout_millis)
+{
+	guint timer = 0;
+	if (timeout_millis > 0)
+		timer = g_timeout_add(timeout_millis, nested_poll_timeout, &timer);
+	if ((*env)->PushLocalFrame(env, 16) == 0) {
+		g_main_context_iteration(NULL, timeout_millis != 0);
+		(*env)->PopLocalFrame(env, NULL);
+	}
+	if (timer)
+		g_source_remove(timer);
 }
 
 JNIEXPORT void JNICALL Java_android_os_MessageQueue_nativeWake(JNIEnv *env, jclass this, jlong ptr)

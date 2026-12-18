@@ -65,6 +65,7 @@ public final class MessageQueue {
 	private native static long nativeInit();
 	private native static void nativeDestroy(long ptr);
 	private native static boolean nativePollOnce(long ptr, int timeoutMillis);
+	private native static void nativePollNested(long ptr, int timeoutMillis);
 	private native static void nativeWake(long ptr);
 	private native static boolean nativeIsIdling(long ptr);
 	private native void nativeSetFileDescriptorEvents(long ptr, int fd, int events);
@@ -140,7 +141,9 @@ public final class MessageQueue {
 		}
 	}
 
-	Message next() {
+	/* nested: a loop of the app on the main thread (Looper.loop()), which waits in GLib's main loop instead of
+	 * returning to it */
+	Message next(boolean nested) {
 		// Return here if the message loop has already quit and been disposed.
 		// This can happen if the application tries to restart a looper after quit
 		// which is not supported.
@@ -155,7 +158,9 @@ public final class MessageQueue {
 				//                Binder.flushPendingCommands();
 			}
 
-			if (nativePollOnce(ptr, nextPollTimeoutMillis))
+			if (nested)
+				nativePollNested(ptr, nextPollTimeoutMillis);
+			else if (nativePollOnce(ptr, nextPollTimeoutMillis))
 				return null; // thread is managed by glib, so return instead of blocking
 
 			synchronized (this) {
