@@ -679,4 +679,100 @@ public class MediaStore {
 	public static Uri getMediaScannerUri() {
 		return AUTHORITY_URI.buildUpon().appendPath("none").appendPath("media_scanner").build();
 	}
+
+	private static final String LOCAL_PICKER_PROVIDER_AUTHORITY =
+	    "com.android.providers.media.photopicker";
+
+	private static void checkMediaUri(Uri uri) {
+		if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())
+		    || !AUTHORITY.equals(uri.getAuthority())) {
+			throw new IllegalArgumentException("Given Uri " + uri + " should be a media URI");
+		}
+	}
+
+	private static boolean isNonCloudPickerUri(Uri uri) {
+		final android.content.UriMatcher matcher = new android.content.UriMatcher(android.content.UriMatcher.NO_MATCH);
+		matcher.addURI(AUTHORITY, "picker/#/*/media/*", 1);
+		matcher.addURI(AUTHORITY, "picker_get_content/#/*/media/*", 2);
+		return matcher.match(uri) == android.content.UriMatcher.NO_MATCH
+		    || LOCAL_PICKER_PROVIDER_AUTHORITY.equals(uri.getPathSegments().get(2));
+	}
+
+	/* AOSP MediaStore.openFileDescriptor()/openAssetFileDescriptor()/openTypedAssetFileDescriptor(): a media URI
+	 * is opened through the resolver; a cloud picker URI is opened by MediaProvider's OPEN_FILE_CALL/
+	 * OPEN_ASSET_FILE_CALL, which asks the cloud media provider. ATL has no cloud media providers, so it goes
+	 * to the resolver too after the same checks, and the media provider answers for it. */
+
+	/**
+	 * Works exactly the same as
+	 * {@link ContentResolver#openFileDescriptor(Uri, String, CancellationSignal)}, but only works
+	 * for {@link Uri} whose scheme is {@link ContentResolver#SCHEME_CONTENT} and its authority is
+	 * {@link MediaStore#AUTHORITY}.
+	 *
+	 * @throws FileNotFoundException if no file exists under the URI.
+	 * @throws IllegalArgumentException if The URI is not for {@link MediaStore#AUTHORITY}
+	 */
+	public static ParcelFileDescriptor openFileDescriptor(
+	    ContentResolver resolver, Uri uri, String mode,
+	    CancellationSignal cancellationSignal) throws FileNotFoundException {
+		Objects.requireNonNull(resolver, "resolver");
+		Objects.requireNonNull(uri, "uri");
+		Objects.requireNonNull(mode, "mode");
+		checkMediaUri(uri);
+
+		if (!isNonCloudPickerUri(uri) && ParcelFileDescriptor.parseMode(mode) != ParcelFileDescriptor.MODE_READ_ONLY) {
+			throw new SecurityException("PhotoPicker Uris can only be accessed to read."
+			                            + " Uri: " + uri);
+		}
+		return resolver.openFileDescriptor(uri, mode, cancellationSignal);
+	}
+
+	/**
+	 * Works exactly the same as
+	 * {@link ContentResolver#openAssetFileDescriptor(Uri, String, CancellationSignal)},
+	 * but only works for {@link Uri} whose scheme is {@link ContentResolver#SCHEME_CONTENT}
+	 * and its authority is {@link MediaStore#AUTHORITY}.
+	 *
+	 * @throws FileNotFoundException if no file exists under the URI.
+	 * @throws IllegalArgumentException if The URI is not for {@link MediaStore#AUTHORITY}
+	 */
+	public static android.content.res.AssetFileDescriptor openAssetFileDescriptor(
+	    ContentResolver resolver, Uri uri, String mode,
+	    CancellationSignal cancellationSignal) throws FileNotFoundException {
+		Objects.requireNonNull(resolver, "resolver");
+		Objects.requireNonNull(uri, "uri");
+		Objects.requireNonNull(mode, "mode");
+		checkMediaUri(uri);
+
+		if (isNonCloudPickerUri(uri)) {
+			// In case of non cloud picker uris, use content resolver API normally
+			return resolver.openAssetFileDescriptor(uri, mode, cancellationSignal);
+		}
+
+		if (ParcelFileDescriptor.parseMode(mode) != ParcelFileDescriptor.MODE_READ_ONLY) {
+			throw new SecurityException("PhotoPicker Uris can only be accessed to read."
+			                            + " Uri: " + uri);
+		}
+		return resolver.openTypedAssetFileDescriptor(uri, "*/*", null, cancellationSignal);
+	}
+
+	/**
+	 * Works exactly the same as
+	 * {@link ContentResolver#openTypedAssetFileDescriptor(Uri, String, Bundle, CancellationSignal)},
+	 * but only works for {@link Uri} whose scheme is {@link ContentResolver#SCHEME_CONTENT}
+	 * and its authority is {@link MediaStore#AUTHORITY}.
+	 *
+	 * @throws FileNotFoundException if no data of the desired type exists under the URI.
+	 * @throws IllegalArgumentException if The URI is not for {@link MediaStore#AUTHORITY}
+	 */
+	public static android.content.res.AssetFileDescriptor openTypedAssetFileDescriptor(
+	    ContentResolver resolver, Uri uri, String mimeType, Bundle opts,
+	    CancellationSignal cancellationSignal) throws FileNotFoundException {
+		Objects.requireNonNull(resolver, "resolver");
+		Objects.requireNonNull(uri, "uri");
+		Objects.requireNonNull(mimeType, "mimeType");
+		checkMediaUri(uri);
+
+		return resolver.openTypedAssetFileDescriptor(uri, mimeType, opts, cancellationSignal);
+	}
 }
