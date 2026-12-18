@@ -786,6 +786,18 @@ static JNIEnv *start_runtime(char *apk_classpath, char *apk_name, struct jni_cal
 	char *ld_path = getenv("BIONIC_LD_LIBRARY_PATH");
 	ld_path = (ld_path ? ld_path : "");
 	ld_path = g_strdup_printf("%s:%s**:%s/**:%s", app_lib_dir, app_data_dir, app_data_dir_base, ld_path);
+	/* LoadedApk.makePaths(): after the lib dir, "<apk>!/lib/<abi>" of the APK and of each split APK, from which the
+	 * linker loads libraries stored uncompressed (android:extractNativeLibs="false") */
+	if (app_abi) {
+		char **apks = g_strsplit(apk_classpath, ":", -1);
+		GString *with_apks = g_string_new(app_lib_dir);
+		for (char **apk = apks; *apk; apk++)
+			g_string_append_printf(with_apks, ":%s!/lib/%s", *apk, app_abi);
+		g_string_append(with_apks, ld_path + strlen(app_lib_dir));
+		g_strfreev(apks);
+		g_free(ld_path);
+		ld_path = g_string_free(with_apks, FALSE);
+	}
 	/* the bridge's own directory, like /system/lib64 on a device, holds the host libraries it loads */
 	if (native_bridge()) {
 		char *bridge_dir = g_path_get_dirname(native_bridge());
