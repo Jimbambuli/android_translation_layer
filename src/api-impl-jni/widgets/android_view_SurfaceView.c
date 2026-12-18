@@ -292,13 +292,12 @@ JNIEXPORT jlong JNICALL Java_android_view_SurfaceView_native_1createSnapshot(JNI
 	return _INTPTR(gtk_snapshot_new());
 }
 
-extern GtkWindow *window;
+extern GThread *main_thread_id;
 
-JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1postSnapshot(JNIEnv *env, jclass class, jlong surface_view, jlong snapshot_ptr)
+/* the main thread's half of unlockCanvasAndPost(): renders what the canvas recorded and shows it */
+static void post_node(GtkWidget *view, GskRenderNode *node)
 {
-	GtkWidget *view = GTK_WIDGET(_PTR(surface_view));
 	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(gtk_widget_get_first_child(view));
-	GtkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
 	static GType renderer_type = 0;
 	if (!renderer_type) {
 		// Use same renderer type as for onscreen rendering.
@@ -311,7 +310,6 @@ JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1postSnapshot(JNIEnv
 	}
 	GskRenderer *renderer = g_object_new(renderer_type, NULL);
 	gsk_renderer_realize(renderer, NULL, NULL);
-	GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
 	graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, gtk_widget_get_width(view), gtk_widget_get_height(view));
 	GdkTexture *texture = gsk_renderer_render_texture(renderer, node, &bounds);
 	gsk_render_node_unref(node);
@@ -319,4 +317,36 @@ JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1postSnapshot(JNIEnv
 	g_object_unref(renderer);
 
 	surface_view_widget_set_texture(surface_view_widget, texture, FALSE);
+}
+
+struct posted_node {
+	GtkWidget *view;
+	GskRenderNode *node;
+};
+
+static gboolean post_node_idle(gpointer data)
+{
+	struct posted_node *p = data;
+	post_node(p->view, p->node);
+	g_object_unref(p->view);
+	g_free(p);
+	return G_SOURCE_REMOVE;
+}
+
+/* AOSP: lockCanvas()/unlockCanvasAndPost() may be called from any thread (a render thread of the app, Facebook's
+ * AsyncView). The GtkSnapshot is a builder, used by the thread that drew into it; the render node it makes is
+ * immutable. Rendering it and showing the texture uses GDK/GSK and the widget, so that runs on the main thread
+ * (doc/threading.md). */
+JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1postSnapshot(JNIEnv *env, jclass class, jlong surface_view, jlong snapshot_ptr)
+{
+	GtkWidget *view = GTK_WIDGET(_PTR(surface_view));
+	GskRenderNode *node = gtk_snapshot_free_to_node(GTK_SNAPSHOT(_PTR(snapshot_ptr)));
+	if (!main_thread_id || g_thread_self() == main_thread_id) {
+		post_node(view, node);
+	} else {
+		struct posted_node *p = g_new(struct posted_node, 1);
+		p->view = g_object_ref(view);
+		p->node = node;
+		g_idle_add(post_node_idle, p);
+	}
 }
