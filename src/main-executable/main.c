@@ -129,6 +129,21 @@ static void choose_app_abi(const char *apk_classpath)
 	app_abi = index >= 0 ? abis[index] : NULL;
 }
 
+/* LoadedApk.makePaths(): "<apk>!/lib/<abi>" of the APK and of each split APK, ':'-separated, after the lib dir in the
+ * class loader's library search path and the linker namespace's; the libraries stored uncompressed there
+ * (android:extractNativeLibs="false") are loaded from the APK. NULL without native code. */
+static char *apk_library_paths(const char *apk_classpath)
+{
+	if (!app_abi)
+		return NULL;
+	char **apks = g_strsplit(apk_classpath, ":", -1);
+	GString *paths = g_string_new(NULL);
+	for (char **apk = apks; *apk; apk++)
+		g_string_append_printf(paths, "%s%s!/lib/%s", paths->len ? ":" : "", *apk, app_abi);
+	g_strfreev(apks);
+	return g_string_free(paths, FALSE);
+}
+
 static gboolean app_needs_native_bridge(void)
 {
 	return native_bridge() && app_abi && strcmp(app_abi, NATIVE_ARCH);
@@ -312,7 +327,9 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 	options[1].optionString = construct_classpath("-Djava.class.path=", (char *[]){api_impl_jar, framework_res_apk, test_runner_jar}, 3);
 	// ATLLoadedApp relies on the first element in atl.app.class.path being the main apk
 	options[2].optionString = construct_classpath("-Datl.app.class.path=", (char *[]){apk_classpath}, 1);
-	options[3].optionString = construct_classpath("-Datl.app.library.path=", (char *[]){api_impl_natives_dir, app_lib_dir}, 2);
+	char *apk_lib_paths = apk_library_paths(apk_classpath);
+	options[3].optionString = construct_classpath("-Datl.app.library.path=", (char *[]){api_impl_natives_dir, app_lib_dir, apk_lib_paths}, 3);
+	g_free(apk_lib_paths);
 	options[4].optionString = "-Xcheck:jni";
 	// like the zygote's dalvik.vm.heapsize / dalvik.vm.heapgrowthlimit: apps get 256 MB as before,
 	// apps with android:largeHeap lift the growth limit (Context) and get up to 512 MB
@@ -786,6 +803,13 @@ static JNIEnv *start_runtime(char *apk_classpath, char *apk_name, struct jni_cal
 	char *ld_path = getenv("BIONIC_LD_LIBRARY_PATH");
 	ld_path = (ld_path ? ld_path : "");
 	ld_path = g_strdup_printf("%s:%s**:%s/**:%s", app_lib_dir, app_data_dir, app_data_dir_base, ld_path);
+	char *apk_lib_paths = apk_library_paths(apk_classpath);
+	if (apk_lib_paths) {
+		char *with_apks = g_strdup_printf("%s:%s%s", app_lib_dir, apk_lib_paths, ld_path + strlen(app_lib_dir));
+		g_free(ld_path);
+		g_free(apk_lib_paths);
+		ld_path = with_apks;
+	}
 	/* the bridge's own directory, like /system/lib64 on a device, holds the host libraries it loads */
 	if (native_bridge()) {
 		char *bridge_dir = g_path_get_dirname(native_bridge());

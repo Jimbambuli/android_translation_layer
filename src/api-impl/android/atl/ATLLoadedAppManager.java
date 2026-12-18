@@ -136,6 +136,9 @@ public final class ATLLoadedAppManager {
 				 * System.loadLibrary() from the package's code can load its libraries */
 				if (lib_path != null)
 					native_addLibrarySearchPath(lib_path);
+				/* LoadedApk.makePaths(): and the libraries stored uncompressed in the APK */
+				if (app.pkg.applicationInfo.primaryCpuAbi != null)
+					native_addLibrarySearchPath(apk_path + "!/lib/" + app.pkg.applicationInfo.primaryCpuAbi);
 				Slog.i(TAG, "loadApplication(\"" + packageName + "\")");
 				loaded_packages.put(packageName, app.pkg);
 				loaded_apps.put(packageName, app);

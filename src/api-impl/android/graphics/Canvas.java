@@ -683,6 +683,8 @@ public class Canvas {
 	}
 
 	public void setMatrix(Matrix matrix) {
+		if (matrix == null)	/* AOSP: null resets the current matrix to identity */
+			matrix = new Matrix();
 		Matrix transform = getMatrix();
 		if (transform.isIdentity()) {
 			transform = matrix;
