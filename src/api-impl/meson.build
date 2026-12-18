@@ -1386,6 +1386,8 @@ srcs = [
 	'android/provider/SyncStateContract.java',
 	'android/provider/Telephony.java',
 	'android/provider/UserDictionary.java',
+	'android/se/omapi/Reader.java',
+	'android/se/omapi/SEService.java',
 	'android/security/identity/AccessControlProfile.java',
 	'android/security/identity/AccessControlProfileId.java',
 	'android/security/identity/AuthenticationKeyMetadata.java',
