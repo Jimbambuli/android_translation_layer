@@ -1828,6 +1828,10 @@ public class PackageParser {
 		    com.android.internal.R.styleable.AndroidManifestInstrumentation_targetPackage);
 		a.info.targetPackage = str != null ? str.intern() : null;
 
+		str = sa.getNonResourceString(
+		    com.android.internal.R.styleable.AndroidManifestInstrumentation_targetProcesses);
+		a.info.targetProcesses = str != null ? str.intern() : null;
+
 		a.info.handleProfiling = sa.getBoolean(
 		    com.android.internal.R.styleable.AndroidManifestInstrumentation_handleProfiling,
 		    false);
