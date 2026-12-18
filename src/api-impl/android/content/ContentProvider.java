@@ -45,7 +45,8 @@ public abstract class ContentProvider implements ComponentCallbacks2 {
 	public void onTrimMemory(int level) {}
 
 
-	static final HashMap<String, ATLProvider> atl_providers = new HashMap<>();
+	/* in the order of installation: createContentProviders() creates them in this order */
+	static final HashMap<String, ATLProvider> atl_providers = new LinkedHashMap<>();
 	/* the providers createContentProviders() installed (also those that failed to load) */
 	private static final java.util.HashSet<PackageParser.Provider> installed_at_start = new java.util.HashSet<>();
 
@@ -65,7 +66,12 @@ public abstract class ContentProvider implements ComponentCallbacks2 {
 			atl_providers.put(telephonyAuthorities[i], new ATLProvider(telephony[i]));
 		}
 		ATLLoadedApp primary = ATLLoadedApp.getPrimaryApplication();
-		for (PackageParser.Provider provider_parsed : primary.pkg.providers) {
+		/* AOSP installs the providers of a process ordered by android:initOrder, highest first (ComputerEngine.
+		 * queryContentProviders() for AMS.generateApplicationProvidersLocked(), a stable sort of the manifest order):
+		 * FirebaseInitProvider (initOrder 100) runs before providers that start threads of the app */
+		ArrayList<PackageParser.Provider> providers = new ArrayList<>(primary.pkg.providers);
+		providers.sort((p1, p2) -> Integer.compare(p2.info.initOrder, p1.info.initOrder));
+		for (PackageParser.Provider provider_parsed : providers) {
 			/* like ComputerEngine.queryContentProviders() for AMS.generateApplicationProvidersLocked(): a disabled
 			 * provider is not installed (android:enabled="false" in the manifest, unless the app enabled it) */
 			if (!PackageManager.atlIsComponentEnabled(provider_parsed.info, 0))
