@@ -136,6 +136,15 @@ public final class SystemServiceRegistry {
                 return new LocaleManager(ctx);
             }});
 
+        /* AOSP: GameManager(ctx.getOuterContext(), service of Context.GAME_SERVICE); ATL publishes no game
+         * manager service, the manager takes AOSP's path without it */
+        registerService(Context.GAME_SERVICE, GameManager.class,
+                new CachedServiceFetcher<GameManager>() {
+            @Override
+            public GameManager createService(ContextImpl ctx) {
+                return new GameManager(ctx);
+            }});
+
         registerService(Context.GRAMMATICAL_INFLECTION_SERVICE, GrammaticalInflectionManager.class,
                 new CachedServiceFetcher<GrammaticalInflectionManager>() {
             @Override

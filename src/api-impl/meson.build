@@ -273,6 +273,8 @@ srcs = [
 	'android/app/BackStackRecord.java',
 	'android/app/DirectAction.java',
 	'android/app/ForegroundServiceStartNotAllowedException.java',
+	'android/app/GameManager.java',
+	'android/app/GameState.java',
 	'android/app/FragmentContainer.java',
 	'android/app/FragmentController.java',
 	'android/app/FragmentHostCallback.java',
