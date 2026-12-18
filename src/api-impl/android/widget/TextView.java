@@ -783,6 +783,17 @@ public class TextView extends View implements android.view.ViewTreeObserver.OnPr
 
 	private int mTextSizeUnit = -1;
 
+	/**
+	 * Gets the text size unit defined by the developer. It may be specified in resources or be
+	 * passed as the unit argument of {@link #setTextSize(int, float)} at runtime.
+	 *
+	 * @return the dimension type of the text size unit originally defined.
+	 * @see TypedValue#TYPE_DIMENSION
+	 */
+	public int getTextSizeUnit() {
+		return mTextSizeUnit;
+	}
+
 	/* the GtkLabel takes the size as an absolute Pango size in pixels; Button, CheckBox, CompoundButton and
 	 * RadioButton (native widgets with their own text size) ignore it, EditText sets it on its GtkText */
 	protected void applyNativeTextSize(float size) {
@@ -2914,6 +2925,22 @@ public class TextView extends View implements android.view.ViewTreeObserver.OnPr
 
 	public int getTotalPaddingRight() {
 		return getCompoundPaddingRight();
+	}
+
+	/**
+	 * Returns the total start padding of the view, including the start
+	 * Drawable if any.
+	 */
+	public int getTotalPaddingStart() {
+		return getCompoundPaddingStart();
+	}
+
+	/**
+	 * Returns the total end padding of the view, including the end
+	 * Drawable if any.
+	 */
+	public int getTotalPaddingEnd() {
+		return getCompoundPaddingEnd();
 	}
 
 	@Override
