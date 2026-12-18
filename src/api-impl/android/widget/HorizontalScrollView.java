@@ -5,6 +5,7 @@ import android.content.res.TypedArray;
 import android.graphics.Rect;
 import android.os.Build;
 import android.util.AttributeSet;
+import android.view.FocusFinder;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,6 +13,7 @@ import com.android.internal.R;
 
 public class HorizontalScrollView extends FrameLayout {
 	private boolean mFillViewport;
+	private final Rect mTempRect = new Rect();
 
 	public HorizontalScrollView(Context context) {
 		super(context);
@@ -88,8 +90,7 @@ public class HorizontalScrollView extends FrameLayout {
 		}
 	}
 
-	/** AOSP executeKeyEvent(): keys that scroll; arrowScroll() scrolls by getMaxScrollAmount() without the focus search,
-	 * as AOSP does when no next focus is found. */
+	/** AOSP executeKeyEvent(): keys that scroll */
 	public boolean executeKeyEvent(KeyEvent event) {
 		if (getChildCount() == 0)
 			return false;
@@ -98,16 +99,14 @@ public class HorizontalScrollView extends FrameLayout {
 			switch (event.getKeyCode()) {
 				case KeyEvent.KEYCODE_DPAD_LEFT:
 					if (!event.isAltPressed()) {
-						smoothScrollBy(-getMaxScrollAmount(), 0);
-						handled = true;
+						handled = arrowScroll(View.FOCUS_LEFT);
 					} else {
 						handled = fullScroll(View.FOCUS_LEFT);
 					}
 					break;
 				case KeyEvent.KEYCODE_DPAD_RIGHT:
 					if (!event.isAltPressed()) {
-						smoothScrollBy(getMaxScrollAmount(), 0);
-						handled = true;
+						handled = arrowScroll(View.FOCUS_RIGHT);
 					} else {
 						handled = fullScroll(View.FOCUS_RIGHT);
 					}
@@ -120,7 +119,100 @@ public class HorizontalScrollView extends FrameLayout {
 		return handled;
 	}
 
-	/* AOSP: whether arrowScroll() scrolls smoothly; ATL keeps the setting, GTK scrolls on its own */
+	/**
+	 * Handle scrolling in response to a left or right arrow click.
+	 *
+	 * @param direction The direction corresponding to the arrow key that was
+	 *                  pressed
+	 * @return True if we consumed the event, false otherwise
+	 */
+	public boolean arrowScroll(int direction) {
+
+		View currentFocused = findFocus();
+		if (currentFocused == this) currentFocused = null;
+
+		View nextFocused = FocusFinder.getInstance().findNextFocus(this, currentFocused, direction);
+
+		final int maxJump = getMaxScrollAmount();
+
+		if (nextFocused != null && isWithinDeltaOfScreen(nextFocused, maxJump)) {
+			nextFocused.getDrawingRect(mTempRect);
+			offsetDescendantRectToMyCoords(nextFocused, mTempRect);
+			int scrollDelta = computeScrollDeltaToGetChildRectOnScreen(mTempRect);
+			doScrollX(scrollDelta);
+			nextFocused.requestFocus(direction);
+		} else {
+			// no new focus
+			int scrollDelta = maxJump;
+
+			if (direction == View.FOCUS_LEFT && getScrollX() < scrollDelta) {
+				scrollDelta = getScrollX();
+			} else if (direction == View.FOCUS_RIGHT && getChildCount() > 0) {
+
+				int daRight = getChildAt(0).getRight();
+
+				int screenRight = getScrollX() + getWidth();
+
+				if (daRight - screenRight < maxJump) {
+					scrollDelta = daRight - screenRight;
+				}
+			}
+			if (scrollDelta == 0) {
+				return false;
+			}
+			doScrollX(direction == View.FOCUS_RIGHT ? scrollDelta : -scrollDelta);
+		}
+
+		if (currentFocused != null && currentFocused.isFocused()
+		    && isOffScreen(currentFocused)) {
+			// previously focused item still has focus and is off screen, give
+			// it up (take it back to ourselves)
+			// (also, need to temporarily force FOCUS_BEFORE_DESCENDANTS so we are
+			// sure to get it)
+			final int descendantFocusability = getDescendantFocusability(); // save
+			setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+			requestFocus();
+			setDescendantFocusability(descendantFocusability); // restore
+		}
+		return true;
+	}
+
+	/**
+	 * @return whether the descendant of this scroll view is scrolled off
+	 *  screen.
+	 */
+	private boolean isOffScreen(View descendant) {
+		return !isWithinDeltaOfScreen(descendant, 0);
+	}
+
+	/**
+	 * @return whether the descendant of this scroll view is within delta
+	 *  pixels of being on the screen.
+	 */
+	private boolean isWithinDeltaOfScreen(View descendant, int delta) {
+		descendant.getDrawingRect(mTempRect);
+		offsetDescendantRectToMyCoords(descendant, mTempRect);
+
+		return (mTempRect.right + delta) >= getScrollX()
+		    && (mTempRect.left - delta) <= (getScrollX() + getWidth());
+	}
+
+	/**
+	 * Smooth scroll by a X delta
+	 *
+	 * @param delta the number of pixels to scroll by on the X axis
+	 */
+	private void doScrollX(int delta) {
+		if (delta != 0) {
+			if (mSmoothScrollingEnabled) {
+				smoothScrollBy(delta, 0);
+			} else {
+				scrollBy(delta, 0);
+			}
+		}
+	}
+
+	/* AOSP: whether arrowScroll() scrolls smoothly */
 	private boolean mSmoothScrollingEnabled = true;
 
 	public boolean isSmoothScrollingEnabled() {
