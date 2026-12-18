@@ -39,6 +39,16 @@ public class WindowOnBackInvokedDispatcher implements OnBackInvokedDispatcher {
 		}
 	}
 
+	/**
+	 * @hide
+	 * AOSP: whether predictive back is on for the context's activity or application (manifest
+	 * enableOnBackInvokedCallback, system flags). ATL has no predictive back and takes the legacy path of AOSP:
+	 * Back goes to the registered callbacks first and then to onBackPressed() (see dispatchOnBackInvoked()).
+	 */
+	public static boolean isOnBackInvokedCallbackEnabled(android.content.Context context) {
+		return false;
+	}
+
 	/** @hide */
 	public boolean hasCallbacks() {
 		return !callbacks.isEmpty();
