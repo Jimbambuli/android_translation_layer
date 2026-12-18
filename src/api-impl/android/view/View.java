@@ -2476,11 +2476,13 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 	}
 	private static native void nativeInvalidate(long widget);
 
-	// called from native code for GTK widgets or from invalidate() for Java widgets
+	/* called from native code for GTK widgets or from invalidate() for Java widgets. AOSP (hardware accelerated)
+	 * ViewGroup.invalidateChild(): the parent hears onDescendantInvalidated(this, this), and each ViewGroup hands
+	 * it on to its own parent */
 	@Export
 	private void propagateInvalidation() {
-		for (View child = this; child.parent instanceof View; child = (View)child.parent)
-			child.parent.onDescendantInvalidated(child, this);
+		if (parent != null)
+			parent.onDescendantInvalidated(this, this);
 	}
 
 	protected native void native_setBackgroundColor(long widget, int color);

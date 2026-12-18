@@ -2099,8 +2099,18 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 		return clipChildren;
 	}
 
+	/* AOSP ViewGroup.onDescendantInvalidated(): the damage flags (PFLAG_DIRTY, PFLAG_DRAWING_CACHE_VALID,
+	 * PFLAG_DRAW_ANIMATION) have no ATL counterpart, GTK keeps track of what to redraw. A group with a software
+	 * layer is invalidated as a whole, so it becomes the target for its parents */
 	@Override
-	public void onDescendantInvalidated(View child, View target) {}
+	public void onDescendantInvalidated(View child, View target) {
+		if (getLayerType() == LAYER_TYPE_SOFTWARE) {
+			target = this;
+		}
+		if (parent != null) {
+			parent.onDescendantInvalidated(this, target);
+		}
+	}
 
 	public boolean getTouchscreenBlocksFocus() { return touchscreenBlocksFocus; }
 
