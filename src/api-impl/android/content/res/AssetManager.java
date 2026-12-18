@@ -681,6 +681,22 @@ public final class AssetManager implements AutoCloseable {
 
 	private native final int addAssetPathNative(String path);
 
+	/**
+	 * The ApkAssets of this AssetManager in load order, like AOSP; empty once it is closed.
+	 * {@hide}
+	 */
+	public ApkAssets[] getApkAssets() {
+		synchronized (this) {
+			if (mOpen) {
+				ApkAssets[] apkAssets = new ApkAssets[asset_paths.size()];
+				for (int i = 0; i < apkAssets.length; i++)
+					apkAssets[i] = new ApkAssets(asset_paths.get(i));
+				return apkAssets;
+			}
+		}
+		return new ApkAssets[0];
+	}
+
 	@Export
 	public static void extractFromAPK(String apk_resource_path, String path, String target) throws IOException {
 		String[] apk_paths = apk_resource_path.split(":");

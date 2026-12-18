@@ -489,6 +489,7 @@ srcs = [
 	'android/content/pm/SigningInfoException.java',
 	'android/content/pm/verify/domain/DomainVerificationManager.java',
 	'android/content/pm/verify/domain/DomainVerificationUserState.java',
+	'android/content/res/ApkAssets.java',
 	'android/content/res/AssetFileDescriptor.java',
 	'android/content/res/AssetManager.java',
 	'android/content/res/ColorStateList.java',
