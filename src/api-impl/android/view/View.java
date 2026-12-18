@@ -6427,11 +6427,26 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 	public void clearViewTranslationCallback() {}
 	/* as AOSP: from the view's coordinates to those of its window (Compose positions its popups by
 	 * this on API 29+) */
+	/* AOSP ViewRootImpl.transformMatrixToGlobal()/transformMatrixToLocal(): the position of the root view's window on
+	 * screen (mAttachInfo.mWindowLeft/Top). ATL's screen is the surface of the toplevel (getLocationOnScreen()), and the
+	 * window begins where its root view is, so that the matrix agrees with getLocationOnScreen() and getLocationInWindow():
+	 * Compose takes a view's location in the window as transformMatrixToGlobal() minus (location on screen - location in
+	 * window) of the root view, and places its popups there */
+	private void getWindowOrigin(int[] origin) {
+		getLocationOnScreen(origin);
+		origin[0] -= left;
+		origin[1] -= top;
+	}
+
 	public void transformMatrixToGlobal(Matrix matrix) {
 		if (parent instanceof View) {
 			View vp = (View)parent;
 			vp.transformMatrixToGlobal(matrix);
 			matrix.preTranslate(-vp.scrollX, -vp.scrollY);
+		} else {
+			final int[] origin = new int[2];
+			getWindowOrigin(origin);
+			matrix.preTranslate(origin[0], origin[1]);
 		}
 		matrix.preTranslate(left, top);
 		if (!hasIdentityMatrix())
@@ -6443,6 +6458,10 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 			View vp = (View)parent;
 			vp.transformMatrixToLocal(matrix);
 			matrix.postTranslate(vp.scrollX, vp.scrollY);
+		} else {
+			final int[] origin = new int[2];
+			getWindowOrigin(origin);
+			matrix.postTranslate(-origin[0], -origin[1]);
 		}
 		matrix.postTranslate(-left, -top);
 		if (!hasIdentityMatrix())
