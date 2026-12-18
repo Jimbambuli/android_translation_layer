@@ -247,8 +247,10 @@ public final class StringBlock implements Closeable {
 
 			if (type == ids.boldId) {
 				Application application = ActivityThread.currentApplication();
-				int fontWeightAdjustment =
-						application.getResources().getConfiguration().fontWeightAdjustment;
+				/* ATL parses the manifest in the app's process, before there is an Application */
+				int fontWeightAdjustment = application != null
+						? application.getResources().getConfiguration().fontWeightAdjustment
+						: android.content.Context.sys_config.fontWeightAdjustment;
 				buffer.setSpan(new StyleSpan(Typeface.BOLD, fontWeightAdjustment),
 							   style[i+1], style[i+2]+1,
 							   Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
