@@ -17,7 +17,9 @@
 package android.content.res;
 
 import android.os.Bundle;
+import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
+import android.os.Parcelable;
 import java.io.Closeable;
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
@@ -29,7 +31,7 @@ import java.io.IOException;
  * opened FileDescriptor that can be used to read the data, as well as the
  * offset and length of that entry's data in the file.
  */
-public class AssetFileDescriptor implements Closeable {
+public class AssetFileDescriptor implements Parcelable, Closeable {
 	/**
 	 * Length used with {@link #AssetFileDescriptor(ParcelFileDescriptor, long, long)}
 	 * and {@link #getDeclaredLength} when a length has not been declared.  This means
@@ -343,4 +345,44 @@ public class AssetFileDescriptor implements Closeable {
 			super.write(oneByte);
 		}
 	}
+
+	/* Parcelable interface */
+	@Override
+	public int describeContents() {
+		return mFd.describeContents();
+	}
+
+	@Override
+	public void writeToParcel(Parcel out, int flags) {
+		mFd.writeToParcel(out, flags);
+		out.writeLong(mStartOffset);
+		out.writeLong(mLength);
+		if (mExtras != null) {
+			out.writeInt(1);
+			out.writeBundle(mExtras);
+		} else {
+			out.writeInt(0);
+		}
+	}
+
+	AssetFileDescriptor(Parcel src) {
+		mFd = ParcelFileDescriptor.CREATOR.createFromParcel(src);
+		mStartOffset = src.readLong();
+		mLength = src.readLong();
+		if (src.readInt() != 0) {
+			mExtras = src.readBundle();
+		} else {
+			mExtras = null;
+		}
+	}
+
+	public static final Parcelable.Creator<AssetFileDescriptor> CREATOR = new Parcelable.Creator<AssetFileDescriptor>() {
+		public AssetFileDescriptor createFromParcel(Parcel in) {
+			return new AssetFileDescriptor(in);
+		}
+
+		public AssetFileDescriptor[] newArray(int size) {
+			return new AssetFileDescriptor[size];
+		}
+	};
 }

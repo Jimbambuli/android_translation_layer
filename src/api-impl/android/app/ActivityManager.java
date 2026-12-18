@@ -435,9 +435,17 @@ public class ActivityManager {
 			return new RecentTaskInfo();
 		}
 
-		/* AOSP AppTask.finishAndRemoveTask()/setExcludeFromRecents(): calls into the task of the
+		/* AOSP AppTask.finishAndRemoveTask()/moveToFront()/setExcludeFromRecents(): calls into the task of the
 		 * ActivityTaskManager. getAppTasks() here is always empty, so no AppTask exists to receive it. */
 		public void finishAndRemoveTask() {}
+
+		/**
+		 * Bring this task to the foreground.  If it contains activities, they will be
+		 * brought to the foreground with it and their instances re-created if needed.
+		 * If it doesn't contain activities, the root activity of the task will be
+		 * re-launched.
+		 */
+		public void moveToFront() {}
 
 		public void setExcludeFromRecents(boolean exclude) {}
 	}

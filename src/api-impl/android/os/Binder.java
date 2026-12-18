@@ -11,6 +11,8 @@ import java.io.FileOutputStream;
 import java.io.PrintWriter;
 
 public class Binder implements IBinder {
+	/** @hide */
+	public static final boolean CHECK_PARCEL_SIZE = false;
 
 	private String mDescriptor;
 	private IInterface mOwner;

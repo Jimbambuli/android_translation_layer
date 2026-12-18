@@ -247,6 +247,8 @@ public class Settings {
 		private final static String TAG = "Settings$Global";
 		public static final Uri CONTENT_URI = Uri.parse("content://settings/global");
 		public static final String ADB_WIFI_ENABLED = "adb_wifi_enabled";
+		/** {@hide} Whether the system sends ACTION_APP_ERROR intents on crashes and ANRs (0 = disallow, 1 = allow) */
+		public static final String SEND_ACTION_APP_ERROR = "send_action_app_error";
 
 		public static Uri getUriFor(String name) {
 			return Uri.withAppendedPath(CONTENT_URI, name);

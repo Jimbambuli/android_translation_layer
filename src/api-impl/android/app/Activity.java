@@ -2271,7 +2271,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		if (windowHiddenByStop) {
 			windowHiddenByStop = false;
 			if (window != null && window.peekDecorView() != null)
-				window.peekDecorView().dispatchWindowVisibilityChanged(View.VISIBLE);
+				window.dispatchWindowVisibilityChanged(View.VISIBLE);
 		}
 		performPostStart();
 	}
@@ -2397,7 +2397,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		/* AOSP handleStopActivity(): after onStop() the window is made invisible (updateVisibility()), which its views
 		 * see in onWindowVisibilityChanged(): a SurfaceView destroys its surface */
 		if (window != null && window.peekDecorView() != null) {
-			window.peekDecorView().dispatchWindowVisibilityChanged(View.GONE);
+			window.dispatchWindowVisibilityChanged(View.GONE);
 			windowHiddenByStop = true;
 		}
 		/* AOSP performStop(): the cursors managed by the activity are deactivated */
@@ -2509,7 +2509,86 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		return window != null ? window.getCurrentFocus() : null;
 	}
 
-	public void setProgressBarIndeterminateVisibility(boolean indeterminate) {}
+	/**
+	 * Sets the visibility of the progress bar in the title.
+	 * <p>
+	 * In order for the progress bar to be shown, the feature must be requested
+	 * via {@link #requestWindowFeature(int)}.
+	 *
+	 * @param visible Whether to show the progress bars in the title.
+	 * @deprecated No longer supported starting in API 21.
+	 */
+	@Deprecated
+	public final void setProgressBarVisibility(boolean visible) {
+		getWindow().setFeatureInt(Window.FEATURE_PROGRESS, visible ? Window.PROGRESS_VISIBILITY_ON : Window.PROGRESS_VISIBILITY_OFF);
+	}
+
+	/**
+	 * Sets the visibility of the indeterminate progress bar in the title.
+	 * <p>
+	 * In order for the progress bar to be shown, the feature must be requested
+	 * via {@link #requestWindowFeature(int)}.
+	 *
+	 * @param visible Whether to show the progress bars in the title.
+	 * @deprecated No longer supported starting in API 21.
+	 */
+	@Deprecated
+	public final void setProgressBarIndeterminateVisibility(boolean visible) {
+		getWindow().setFeatureInt(Window.FEATURE_INDETERMINATE_PROGRESS,
+		                          visible ? Window.PROGRESS_VISIBILITY_ON : Window.PROGRESS_VISIBILITY_OFF);
+	}
+
+	/**
+	 * Sets whether the horizontal progress bar in the title should be indeterminate (the circular
+	 * is always indeterminate).
+	 * <p>
+	 * In order for the progress bar to be shown, the feature must be requested
+	 * via {@link #requestWindowFeature(int)}.
+	 *
+	 * @param indeterminate Whether the horizontal progress bar should be indeterminate.
+	 * @deprecated No longer supported starting in API 21.
+	 */
+	@Deprecated
+	public final void setProgressBarIndeterminate(boolean indeterminate) {
+		getWindow().setFeatureInt(Window.FEATURE_PROGRESS,
+		                          indeterminate ? Window.PROGRESS_INDETERMINATE_ON : Window.PROGRESS_INDETERMINATE_OFF);
+	}
+
+	/**
+	 * Sets the progress for the progress bars in the title.
+	 * <p>
+	 * In order for the progress bar to be shown, the feature must be requested
+	 * via {@link #requestWindowFeature(int)}.
+	 *
+	 * @param progress The progress for the progress bar. Valid ranges are from
+	 *            0 to 10000 (both inclusive). If 10000 is given, the progress
+	 *            bar will be completely filled and will fade out.
+	 * @deprecated No longer supported starting in API 21.
+	 */
+	@Deprecated
+	public final void setProgress(int progress) {
+		getWindow().setFeatureInt(Window.FEATURE_PROGRESS, progress + Window.PROGRESS_START);
+	}
+
+	/**
+	 * Sets the secondary progress for the progress bar in the title. This
+	 * progress is drawn between the primary progress (set via
+	 * {@link #setProgress(int)} and the background. It can be ideal for media
+	 * scenarios such as showing the buffering progress while the default
+	 * progress shows the play progress.
+	 * <p>
+	 * In order for the progress bar to be shown, the feature must be requested
+	 * via {@link #requestWindowFeature(int)}.
+	 *
+	 * @param secondaryProgress The secondary progress for the progress bar. Valid ranges are from
+	 *            0 to 10000 (both inclusive).
+	 * @deprecated No longer supported starting in API 21.
+	 */
+	@Deprecated
+	public final void setSecondaryProgress(int secondaryProgress) {
+		getWindow().setFeatureInt(Window.FEATURE_PROGRESS,
+		                          secondaryProgress + Window.PROGRESS_SECONDARY_START);
+	}
 
 	public int getChangingConfigurations() {
 		return mConfigChangeFlags;

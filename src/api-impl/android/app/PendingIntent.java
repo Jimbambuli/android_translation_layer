@@ -342,25 +342,48 @@ public class PendingIntent implements Parcelable {
 
 	private Token token;
 
+	private synchronized Token getToken() {
+		if (token == null)
+			token = new Token(this);
+		return token;
+	}
+
 	@Override
 	public void writeToParcel(Parcel out, int flags) {
-		synchronized (this) {
-			if (token == null)
-				token = new Token(this);
-		}
-		out.writeStrongBinder(token);
+		out.writeStrongBinder(getToken());
+	}
+
+	private static PendingIntent fromBinder(IBinder b) {
+		return b instanceof Token ? ((Token)b).target : null;
 	}
 
 	public static final Parcelable.Creator<PendingIntent> CREATOR = new Parcelable.Creator<PendingIntent>() {
 		public PendingIntent createFromParcel(Parcel in) {
-			IBinder b = in.readStrongBinder();
-			return b instanceof Token ? ((Token)b).target : null;
+			return fromBinder(in.readStrongBinder());
 		}
 
 		public PendingIntent[] newArray(int size) {
 			return new PendingIntent[size];
 		}
 	};
+
+	/**
+	 * Convenience function for writing either a PendingIntent or null pointer to
+	 * a Parcel.  You must use this with {@link #readPendingIntentOrNullFromParcel}
+	 * for later reading it.
+	 */
+	public static void writePendingIntentOrNullToParcel(PendingIntent sender, Parcel out) {
+		out.writeStrongBinder(sender != null ? sender.getToken() : null);
+	}
+
+	/**
+	 * Convenience function for reading either a PendingIntent or null pointer from
+	 * a Parcel.  You must have previously written the PendingIntent with
+	 * {@link #writePendingIntentOrNullToParcel}.
+	 */
+	public static PendingIntent readPendingIntentOrNullFromParcel(Parcel in) {
+		return fromBinder(in.readStrongBinder());
+	}
 
 	public static PendingIntent getForegroundService(Context context, int requestCode, Intent intent, int flags) {
 		return getService(context, requestCode, intent, flags);
