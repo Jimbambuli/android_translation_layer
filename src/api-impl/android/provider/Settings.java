@@ -252,11 +252,17 @@ public class Settings {
 			return Uri.withAppendedPath(CONTENT_URI, name);
 		}
 
+		/* AOSP getString(): the value of the setting, null when it is not set. The animation scales have the
+		 * defaults of the SettingsProvider (def_window_animation_scale, def_window_transition_scale: 100% = "1.0"). */
 		public static String getString(ContentResolver cr, String key) {
 			switch (key) {
+				case "animator_duration_scale":
+				case "transition_animation_scale":
+				case "window_animation_scale":
+					return "1.0";
 				default:
 					Slog.w(TAG, "!!!! getString: unknown key: >" + key + "<");
-					return "STRING_FROM_SETTINGS_GLOBAL_WITH_KEY_" + key;
+					return null;
 			}
 		}
 
@@ -286,13 +292,13 @@ public class Settings {
 			}
 		}
 
+		/* AOSP getFloat(): getString() parsed as float */
 		protected static Float getFloatOrNull(ContentResolver cr, String key) {
-			switch (key) {
-				case "animator_duration_scale":
-					return 1.f;
-				default:
-					Slog.w(TAG, "!!!! getFloat: unknown key: >" + key + "<");
-					return null;
+			String value = getString(cr, key);
+			try {
+				return value != null ? Float.parseFloat(value) : null;
+			} catch (NumberFormatException e) {
+				return null;
 			}
 		}
 
