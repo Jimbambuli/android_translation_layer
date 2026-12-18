@@ -19,7 +19,8 @@ import java.util.Enumeration;
 /**
  * KeyStore.getInstance("AndroidCAStore"): the certificates the system trusts (AOSP: the files of /system/etc/security/cacerts
  * and the user's). ATL's are the trust store the process was started with (-Djavax.net.ssl.trustStore, which
- * APK Starter sets) or the system's Java store. It is read-only, as AOSP's is for apps.
+ * APK Starter sets) or the system's Java store: a Java key store, or the PEM bundle of the distribution's CA
+ * certificates (/etc/ssl/certs/ca-certificates.crt and the like). It is read-only, as AOSP's is for apps.
  */
 public class AndroidCAStore extends KeyStoreSpi {
 	private KeyStore store;
@@ -39,7 +40,7 @@ public class AndroidCAStore extends KeyStoreSpi {
 						ks = candidate;
 						break;
 					} catch (IOException | java.security.GeneralSecurityException e) {
-						if (type.equals("JKS"))
+						if (type.equals("JKS") && (ks = pemStore(file)) == null)
 							throw e;
 					}
 				}
@@ -49,6 +50,18 @@ public class AndroidCAStore extends KeyStoreSpi {
 			}
 		}
 		return store;
+	}
+
+	/* the certificates of a PEM bundle, as AOSP's store names them ("system:..."); null if FILE has none */
+	private static KeyStore pemStore(File file) throws IOException, java.security.GeneralSecurityException {
+		KeyStore ks = KeyStore.getInstance("PKCS12");
+		ks.load(null, null);
+		try (InputStream in = new FileInputStream(file)) {
+			int n = 0;
+			for (Certificate cert : java.security.cert.CertificateFactory.getInstance("X.509").generateCertificates(in))
+				ks.setCertificateEntry("system:" + n++, cert);
+			return n > 0 ? ks : null;
+		}
 	}
 
 	@Override public Key engineGetKey(String alias, char[] password) throws NoSuchAlgorithmException, UnrecoverableKeyException { return null; }
