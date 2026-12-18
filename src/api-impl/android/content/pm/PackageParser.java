@@ -304,6 +304,8 @@ public class PackageParser {
 		// like PackageInfoCommonUtils.generate(): AndroidPackage.getSplitNames() is an empty array without splits
 		pi.splitNames = p.applicationInfo.splitNames != null ? p.applicationInfo.splitNames : new String[0];
 		pi.versionCode = p.mVersionCode;
+		pi.baseRevisionCode = p.baseRevisionCode;
+		pi.splitRevisionCodes = p.splitRevisionCodes != null ? p.splitRevisionCodes : new int[pi.splitNames.length];
 		pi.versionName = p.mVersionName;
 		pi.sharedUserId = p.mSharedUserId;
 		pi.sharedUserLabel = p.mSharedUserLabel;
@@ -993,6 +995,8 @@ public class PackageParser {
 		                                     com.android.internal.R.styleable.AndroidManifest);
 		pkg.mVersionCode = sa.getInteger(
 		    com.android.internal.R.styleable.AndroidManifest_versionCode, 0);
+		pkg.baseRevisionCode = sa.getInteger(
+		    com.android.internal.R.styleable.AndroidManifest_revisionCode, 0);
 		pkg.mVersionName = sa.getNonConfigurationString(
 		    com.android.internal.R.styleable.AndroidManifest_versionName, 0);
 		if (pkg.mVersionName != null) {
@@ -2251,6 +2255,12 @@ public class PackageParser {
 		int type;
 		while ((type = parser.next()) != XmlPullParser.START_TAG && type != XmlPullParser.END_DOCUMENT)
 			;
+		/* ApkLiteParseUtils.parseApkLite(): the split's android:revisionCode */
+		if (type == XmlPullParser.START_TAG && pkg.applicationInfo.splitNames != null) {
+			if (pkg.splitRevisionCodes == null || pkg.splitRevisionCodes.length != pkg.applicationInfo.splitNames.length)
+				pkg.splitRevisionCodes = new int[pkg.applicationInfo.splitNames.length];
+			pkg.splitRevisionCodes[splitIndex] = parser.getAttributeIntValue(ANDROID_RESOURCES, "revisionCode", 0);
+		}
 
 		boolean foundApp = false;
 
@@ -3634,6 +3644,10 @@ public class PackageParser {
 
 		// The version code declared for this package.
 		public int mVersionCode;
+
+		// The revision codes of the base APK and of the split APKs (by index of applicationInfo.splitNames)
+		public int baseRevisionCode;
+		public int[] splitRevisionCodes;
 
 		// The version name declared for this package.
 		public String mVersionName;
