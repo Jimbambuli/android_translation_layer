@@ -57,7 +57,11 @@ public class CookieManager {
 		removeSessionCookies(null);
 	}
 
-	public void flush() {}
+	/* AOSP (Chromium AwCookieManager.flushCookieStore()): the cookies set so far are in the persistent store when
+	 * this returns */
+	public void flush() {
+		native_flush();
+	}
 
 	public boolean hasCookies() {
 		return native_hasCookies();
@@ -134,6 +138,7 @@ public class CookieManager {
 	private static native boolean native_hasCookies();
 	private static native boolean native_removeSessionCookies();
 	private static native void native_setAcceptPolicy(int policy);
+	private static native void native_flush();
 
 	/* AOSP CookieManager.allowFileSchemeCookies(): file scheme cookies are off by default */
 	public static boolean allowFileSchemeCookies() {

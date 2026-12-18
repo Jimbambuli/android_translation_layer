@@ -2105,6 +2105,50 @@ JNIEXPORT jboolean JNICALL Java_android_webkit_CookieManager_native_1removeSessi
 	return data.removed;
 }
 
+/* CookieManager.flush(): AOSP (Chromium AwCookieManager.flushCookieStore()) writes the cookies to the persistent
+ * store and blocks the caller until it is done. WebKit's store (SQLite in the WebView's data directory, see
+ * set_cookie_storage_on_main()) writes each change by itself once the network process has it; changes are
+ * pending only while their requests are on the way. The requests run in order on the main thread and in the
+ * network process, so a cookie list asked for after them answers when they are done. */
+static void flush_cookies_cb(GObject *cookie_manager, GAsyncResult *res, gpointer user_data)
+{
+	GList *cookies = webkit_cookie_manager_get_all_cookies_finish(WEBKIT_COOKIE_MANAGER(cookie_manager), res, NULL);
+	g_list_free_full(cookies, (GDestroyNotify)soup_cookie_free);
+	remove_session_cookies_step(user_data);
+}
+
+static gboolean flush_cookies_on_main(gpointer data)
+{
+	webkit_cookie_manager_get_all_cookies(webkit_network_session_get_cookie_manager(webkit_network_session_get_default()), NULL, flush_cookies_cb, data);
+	return G_SOURCE_REMOVE;
+}
+
+JNIEXPORT void JNICALL Java_android_webkit_CookieManager_native_1flush(JNIEnv *env, jclass class)
+{
+	if (!getenv("ATL_UGLY_ENABLE_WEBVIEW"))
+		return;
+	struct remove_session_cookies data = {.pending = 1};
+	g_mutex_init(&data.lock);
+	g_cond_init(&data.cond);
+	gboolean main_thread = g_thread_self() == main_thread_id;
+	if (main_thread)
+		flush_cookies_on_main(&data);
+	else
+		g_main_context_invoke(NULL, flush_cookies_on_main, &data);
+	g_mutex_lock(&data.lock);
+	while (data.pending) {
+		if (main_thread) {
+			g_mutex_unlock(&data.lock);
+			g_main_context_iteration(g_main_context_default(), TRUE);
+			g_mutex_lock(&data.lock);
+		} else
+			g_cond_wait(&data.cond, &data.lock);
+	}
+	g_mutex_unlock(&data.lock);
+	g_mutex_clear(&data.lock);
+	g_cond_clear(&data.cond);
+}
+
 static gboolean set_accept_policy_on_main(gpointer policy)
 {
 	WebKitCookieManager *cookie_manager = webkit_network_session_get_cookie_manager(webkit_network_session_get_default());
