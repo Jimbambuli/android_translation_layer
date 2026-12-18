@@ -120,6 +120,12 @@ public class WallpaperManager {
 	public void clearWallpaper() {}
 	public void setResource(int resid) throws java.io.IOException {}
 	public int setResource(int resid, int which) throws java.io.IOException { return 0; }
+
+	/* AOSP DisabledWallpaperManager.getWallpaperInfo(): no wallpaper service, so no live wallpaper (null, as for an
+	 * image wallpaper) */
+	public WallpaperInfo getWallpaperInfo() { return null; }
+	public WallpaperInfo getWallpaperInfo(int which) { return null; }
+	public WallpaperInfo getWallpaperInfoForUser(int userId) { return null; }
 	public void suggestDesiredDimensions(int minimumWidth, int minimumHeight) {}
 	public void setDisplayPadding(android.graphics.Rect padding) {}
 	public void setWallpaperOffsets(android.os.IBinder windowToken, float xOffset, float yOffset) {}
