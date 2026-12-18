@@ -4883,4 +4883,95 @@ public class PackageManager {
      * with {@link ApplicationInfo#FLAG_SYSTEM}.
      */
     public static final int MATCH_SYSTEM_ONLY = 0x00100000;
+
+	/**
+	 * Trust any Installer to provide checksums for the package.
+	 * @see #requestChecksums
+	 */
+	public static final @NonNull List<java.security.cert.Certificate> TRUST_ALL = Collections.singletonList(null);
+
+	/**
+	 * Don't trust any Installer to provide checksums for the package.
+	 * This effectively disables optimized Installer-enforced checksums.
+	 * @see #requestChecksums
+	 */
+	public static final @NonNull List<java.security.cert.Certificate> TRUST_NONE = Collections.singletonList(null);
+
+	/** Listener that gets notified when checksums are available. */
+	@FunctionalInterface
+	public interface OnChecksumsReadyListener {
+		/**
+		 * Called when the checksums are available.
+		 *
+		 * @param checksums array of checksums.
+		 */
+		void onChecksumsReady(@NonNull List<ApkChecksum> checksums);
+	}
+
+	private static final int DEFAULT_CHECKSUMS =
+	    Checksum.TYPE_WHOLE_MERKLE_ROOT_4K_SHA256 | Checksum.TYPE_PARTIAL_MERKLE_ROOT_1M_SHA256
+	    | Checksum.TYPE_PARTIAL_MERKLE_ROOT_1M_SHA512;
+
+	/**
+	 * Requests the checksums for APKs within a package.
+	 * The checksums will be returned asynchronously via onChecksumsReadyListener.
+	 *
+	 * By default returns all readily available checksums:
+	 * - enforced by platform,
+	 * - enforced by installer.
+	 * If caller needs a specific checksum kind, they can specify it as required.
+	 *
+	 * @param packageName whose checksums to return.
+	 * @param includeSplits whether to include checksums for non-base splits.
+	 * @param required explicitly request the checksum types. May incur significant
+	 *                 CPU/memory/disk usage.
+	 * @param trustedInstallers for checksums enforced by installer, which installers are to be
+	 *                          trusted.
+	 *                          {@link #TRUST_ALL} will return checksums from any installer,
+	 *                          {@link #TRUST_NONE} disables optimized installer-enforced checksums,
+	 *                          otherwise the list has to be non-empty list of certificates.
+	 * @param onChecksumsReadyListener called once when the results are available.
+	 * @throws CertificateEncodingException if an encoding error occurs for trustedInstallers.
+	 * @throws IllegalArgumentException if the list of trusted installer certificates is empty.
+	 * @throws NameNotFoundException if a package with the given name cannot be found on the system.
+	 */
+	/* AOSP hands this to the package manager service, which computes the checksums on a background thread
+	 * (com.android.server.pm.ApkChecksums) and calls the listener back through a binder thread of the app.
+	 * ATL has no such service: the same code runs here on a thread of its own. */
+	public void requestChecksums(@NonNull String packageName, boolean includeSplits,
+	                             @Checksum.TypeMask int required, @NonNull List<java.security.cert.Certificate> trustedInstallers,
+	                             @NonNull OnChecksumsReadyListener onChecksumsReadyListener)
+	    throws java.security.cert.CertificateEncodingException, NameNotFoundException {
+		Objects.requireNonNull(packageName);
+		Objects.requireNonNull(onChecksumsReadyListener);
+		Objects.requireNonNull(trustedInstallers);
+		if (trustedInstallers != TRUST_ALL && trustedInstallers != TRUST_NONE) {
+			if (trustedInstallers.isEmpty()) {
+				throw new IllegalArgumentException(
+				    "trustedInstallers has to be one of TRUST_ALL/TRUST_NONE or a non-empty "
+				    + "list of certificates.");
+			}
+			for (java.security.cert.Certificate certificate : trustedInstallers)
+				certificate.getEncoded(); // AOSP encodes them for the service
+		}
+
+		final ApplicationInfo applicationInfo = getApplicationInfo(packageName, 0);
+		final List<android.util.Pair<String, File>> filesToChecksum = new ArrayList<>();
+
+		// Adding base split.
+		filesToChecksum.add(android.util.Pair.create(null, new File(applicationInfo.sourceDir)));
+
+		// Adding other splits.
+		if (includeSplits && applicationInfo.splitNames != null) {
+			for (int i = 0, size = applicationInfo.splitNames.length; i < size; ++i) {
+				filesToChecksum.add(android.util.Pair.create(applicationInfo.splitNames[i],
+				                                             new File(applicationInfo.splitSourceDirs[i])));
+			}
+		}
+
+		new Thread(() -> {
+			onChecksumsReadyListener.onChecksumsReady(
+			    ApkChecksums.getChecksums(filesToChecksum, DEFAULT_CHECKSUMS, required));
+		}, "ApkChecksums").start();
+	}
 }

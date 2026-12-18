@@ -476,6 +476,7 @@ srcs = [
 	'android/content/pm/PackageStats.java',
 	'android/content/pm/VerifierInfo.java',
 	'android/content/pm/ApkChecksum.java',
+	'android/content/pm/ApkChecksums.java',
 	'android/content/pm/ArchivedActivityInfo.java',
 	'android/content/pm/ArchivedPackageInfo.java',
 	'android/content/pm/Attribution.java',
