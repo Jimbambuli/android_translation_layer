@@ -884,7 +884,7 @@ public final class AssetManager implements AutoCloseable {
 	public native static final int getGlobalAssetManagerCount();
 
 	private native final long newTheme();
-	private native final void deleteTheme(long theme);
+	/*package*/ native final void deleteTheme(long theme);
 	/*package*/ native final void applyThemeStyle(long theme, int styleRes, boolean force);
 	/*package*/ native final void copyTheme(long dest, AssetManager sourceAssets, long source);
 	/*package*/ native final int loadThemeAttributeValue(long theme, int ident,

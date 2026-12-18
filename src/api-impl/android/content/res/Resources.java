@@ -1642,7 +1642,27 @@ public class Resources {
 
 		private final AssetManager mAssets;
 
-		public void rebase() {}
+		/**
+		 * Rebases the theme against the parent Resource object's current
+		 * configuration by re-applying the styles passed to
+		 * {@link #applyStyle(int, boolean)}.
+		 *
+		 * AOSP ThemeImpl.rebase() -> AssetManager.rebaseTheme() -> Theme::Rebase(): the entries are dropped and
+		 * the styles of the key are applied again. libandroidfw's C API has no Theme::Rebase(), so the styles are
+		 * applied to a fresh theme of the same AssetManager, which replaces all entries of this one (Theme::SetTo()).
+		 */
+		public void rebase() {
+			long fresh = mAssets.createTheme();
+			try {
+				for (int i = 0; i < mKey.mCount; i++) {
+					mAssets.applyThemeStyle(fresh, mKey.mResId[i], mKey.mForce[i]);
+				}
+				mAssets.copyTheme(theme, mAssets, fresh);
+			} finally {
+				mAssets.releaseTheme(fresh);
+				mAssets.deleteTheme(fresh); // only this method knows the fresh theme
+			}
+		}
 
 		public Drawable getDrawable(int resId) {
 			return Resources.this.getDrawable(resId, this);
