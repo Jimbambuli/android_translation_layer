@@ -2059,6 +2059,8 @@ public class PackageParser {
 
 			ai.enabled = sa.getBoolean(
 			    com.android.internal.R.styleable.AndroidManifestApplication_enabled, true);
+			/* ParsingPackageUtils: an app can be profiled unless <profileable android:enabled="false"> */
+			ai.privateFlagsExt |= ApplicationInfo.PRIVATE_FLAG_EXT_PROFILEABLE;
 
 			if (false) {
 				if (sa.getBoolean(
@@ -2221,6 +2223,16 @@ public class PackageParser {
 			} else if (tagName.equals("uses-package")) {
 				// Dependencies for app installers; we don't currently try to
 				// enforce this.
+				XmlUtils.skipCurrentTag(parser);
+
+			} else if (tagName.equals("profileable")) {
+				/* ParsingPackageUtils.parseProfileable() */
+				sa = res.obtainAttributes(attrs, com.android.internal.R.styleable.AndroidManifestProfileable);
+				if (sa.getBoolean(com.android.internal.R.styleable.AndroidManifestProfileable_shell, false))
+					ai.privateFlags |= ApplicationInfo.PRIVATE_FLAG_PROFILEABLE_BY_SHELL;
+				if (!sa.getBoolean(com.android.internal.R.styleable.AndroidManifestProfileable_enabled, true))
+					ai.privateFlagsExt &= ~ApplicationInfo.PRIVATE_FLAG_EXT_PROFILEABLE;
+				sa.recycle();
 				XmlUtils.skipCurrentTag(parser);
 
 			} else {
