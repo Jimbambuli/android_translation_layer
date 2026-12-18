@@ -857,6 +857,86 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 		return insets;
 	}
 
+	/* AOSP ViewGroup: the insets animation callbacks go down the tree unless a callback of the group stops them
+	 * (DISPATCH_MODE_STOP). ATL has no content OnApplyWindowInsetsListener (AOSP's consuming content root, gone
+	 * with enforced edge-to-edge), so the part of AOSP that imitates its consumption is left out */
+	private int mInsetsAnimationDispatchMode = WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE;
+
+	@Override
+	public void setWindowInsetsAnimationCallback(WindowInsetsAnimation.Callback callback) {
+		super.setWindowInsetsAnimationCallback(callback);
+		mInsetsAnimationDispatchMode = callback != null
+		    ? callback.getDispatchMode()
+		    : WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE;
+	}
+
+	/** @hide */
+	@Override
+	public boolean hasWindowInsetsAnimationCallback() {
+		if (super.hasWindowInsetsAnimationCallback()) {
+			return true;
+		}
+		final int count = getChildCount();
+		for (int i = 0; i < count; i++) {
+			if (getChildAt(i).hasWindowInsetsAnimationCallback()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@Override
+	public void dispatchWindowInsetsAnimationPrepare(WindowInsetsAnimation animation) {
+		super.dispatchWindowInsetsAnimationPrepare(animation);
+		if (mInsetsAnimationDispatchMode == WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP) {
+			return;
+		}
+		final int count = getChildCount();
+		for (int i = 0; i < count; i++) {
+			getChildAt(i).dispatchWindowInsetsAnimationPrepare(animation);
+		}
+	}
+
+	@Override
+	public WindowInsetsAnimation.Bounds dispatchWindowInsetsAnimationStart(WindowInsetsAnimation animation,
+	                                                                     WindowInsetsAnimation.Bounds bounds) {
+		bounds = super.dispatchWindowInsetsAnimationStart(animation, bounds);
+		if (mInsetsAnimationDispatchMode == WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP) {
+			return bounds;
+		}
+		final int count = getChildCount();
+		for (int i = 0; i < count; i++) {
+			getChildAt(i).dispatchWindowInsetsAnimationStart(animation, bounds);
+		}
+		return bounds;
+	}
+
+	@Override
+	public WindowInsets dispatchWindowInsetsAnimationProgress(WindowInsets insets,
+	                                                         java.util.List<WindowInsetsAnimation> runningAnimations) {
+		insets = super.dispatchWindowInsetsAnimationProgress(insets, runningAnimations);
+		if (mInsetsAnimationDispatchMode == WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP) {
+			return insets;
+		}
+		final int count = getChildCount();
+		for (int i = 0; i < count; i++) {
+			getChildAt(i).dispatchWindowInsetsAnimationProgress(insets, runningAnimations);
+		}
+		return insets;
+	}
+
+	@Override
+	public void dispatchWindowInsetsAnimationEnd(WindowInsetsAnimation animation) {
+		super.dispatchWindowInsetsAnimationEnd(animation);
+		if (mInsetsAnimationDispatchMode == WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP) {
+			return;
+		}
+		final int count = getChildCount();
+		for (int i = 0; i < count; i++) {
+			getChildAt(i).dispatchWindowInsetsAnimationEnd(animation);
+		}
+	}
+
 	@Override
 	protected void dispatchVisibilityChanged(View changedView, int visibility) {
 		if (children == null) // happens if this gets called during super constructor
