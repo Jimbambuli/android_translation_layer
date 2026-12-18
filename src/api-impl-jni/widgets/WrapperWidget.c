@@ -544,6 +544,8 @@ static gboolean wrapper_widget_contains(GtkWidget *widget, double x, double y)
 	       GTK_WIDGET_CLASS(wrapper_widget_parent_class)->contains(widget, x, y);
 }
 
+static void wrapper_widget_root(GtkWidget *widget);
+
 static void wrapper_widget_class_init(WrapperWidgetClass *class)
 {
 	GObjectClass *object_class = G_OBJECT_CLASS(class);
@@ -556,6 +558,7 @@ static void wrapper_widget_class_init(WrapperWidgetClass *class)
 	widget_class->size_allocate = wrapper_widget_allocate;
 	widget_class->snapshot = wrapper_widget_snapshot;
 	widget_class->contains = wrapper_widget_contains;
+	widget_class->root = wrapper_widget_root;
 
 	object_class->set_property = wrapper_widget_set_property;
 	object_class->get_property = wrapper_widget_get_property;
@@ -1109,6 +1112,35 @@ static void focus_changed_cb(GtkWidget *widget, GParamSpec *pspec, WrapperWidget
 	(*env)->DeleteLocalRef(env, view);
 }
 
+/* GTK roots a subtree widget by widget (gtk_widget_real_root() walks the children) and emits notify::root for each
+ * one as it goes. onAttachedToWindow() of a view may add views to a parent whose children GTK is still walking; GTK
+ * would then reach the new view, already rooted by addView(), and root it again (assertion "priv->root == NULL" in
+ * gtk_widget_root(), Telegram). In AOSP, ViewGroup.dispatchAttachedToWindow() walks the children it had before and
+ * a view added meanwhile is attached by addView() alone. So while GTK roots the subtree of a view, the attach
+ * callbacks of the views in it wait, in the order GTK rooted them, until the whole subtree is rooted. */
+static int rooting_depth = 0;
+static GPtrArray *attach_pending = NULL;
+
+static void wrapper_widget_root(GtkWidget *widget)
+{
+	rooting_depth++;
+	GTK_WIDGET_CLASS(wrapper_widget_parent_class)->root(widget);
+	rooting_depth--;
+}
+
+static void dispatch_attached(JNIEnv *env, WrapperWidget *wrapper)
+{
+	GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(wrapper));
+	if (!wrapper->jobj || !root) // the view was finalized, or detached again meanwhile
+		return;
+	g_object_set_data(G_OBJECT(wrapper), "atl-root", root);
+	J__View__dispatchAttachedToWindow(env, wrapper->jobj);
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionDescribe(env);
+		(*env)->ExceptionClear(env);
+	}
+}
+
 static void root_changed_cb(WrapperWidget *wrapper, GParamSpec *pspec, gpointer user_data)
 {
 	GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(wrapper));
@@ -1116,27 +1148,41 @@ static void root_changed_cb(WrapperWidget *wrapper, GParamSpec *pspec, gpointer 
 	if (!wrapper->jobj) // the view was finalized
 		return;
 
+	if (root) {
+		if (rooting_depth > 0) { // an ancestor is still being rooted
+			if (!attach_pending)
+				attach_pending = g_ptr_array_new();
+			g_ptr_array_add(attach_pending, g_object_ref(wrapper));
+			return;
+		}
+		/* the subtree of this view is rooted: first the views in it, then the view itself (as before) */
+		while (attach_pending && attach_pending->len) {
+			GPtrArray *pending = attach_pending;
+			attach_pending = NULL;
+			for (guint i = 0; i < pending->len; i++) {
+				dispatch_attached(env, pending->pdata[i]);
+				g_object_unref(pending->pdata[i]);
+			}
+			g_ptr_array_unref(pending);
+		}
+		dispatch_attached(env, wrapper);
+		return;
+	}
+
 	/* like AOSP, onDetachedFromWindow() still sees the window (getViewTreeObserver() must return the
 	 * window's observer, so that listeners added in onAttachedToWindow() can be removed). The old root
 	 * is still alive here: it is either being destroyed or has just lost this widget. */
-	if (root) {
-		g_object_set_data(G_OBJECT(wrapper), "atl-root", root);
-		J__View__dispatchAttachedToWindow(env, wrapper->jobj);
-	} else {
-		currently_unmapping = wrapper->child;
-		currently_unmapping_root = g_object_get_data(G_OBJECT(wrapper), "atl-root");
-		J__View__dispatchDetachedFromWindow(env, wrapper->jobj);
-	}
+	currently_unmapping = wrapper->child;
+	currently_unmapping_root = g_object_get_data(G_OBJECT(wrapper), "atl-root");
+	J__View__dispatchDetachedFromWindow(env, wrapper->jobj);
 
 	if ((*env)->ExceptionCheck(env)) {
 		(*env)->ExceptionDescribe(env);
 		(*env)->ExceptionClear(env);
 	}
-	if (!root) {
-		currently_unmapping = NULL;
-		currently_unmapping_root = NULL;
-		g_object_set_data(G_OBJECT(wrapper), "atl-root", NULL);
-	}
+	currently_unmapping = NULL;
+	currently_unmapping_root = NULL;
+	g_object_set_data(G_OBJECT(wrapper), "atl-root", NULL);
 }
 
 /* draw the view by calling its draw(), for views that draw something themselves (a foreground, or
