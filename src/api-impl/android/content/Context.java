@@ -559,11 +559,11 @@ public abstract class Context {
 		}
 	}
 
-	/* ATL: in /tmp/atl_cache (AOSP: <data dir>/cache), what the system may clear at any time */
+	/* ContextImpl.getCacheDir(): <data dir>/cache, as apps that build the path from the data dir expect */
 	public File getCacheDir() {
 		synchronized (mSync) {
 			if (cache_dir == null) {
-				cache_dir = new File("/tmp/atl_cache/" + getPackageName());
+				cache_dir = new File(getDataDirFile(), "cache");
 			}
 			return ensurePrivateDirExists(cache_dir);
 		}
