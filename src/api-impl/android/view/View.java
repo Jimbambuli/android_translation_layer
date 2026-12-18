@@ -2427,7 +2427,9 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 				window.view_tree_observer = new ViewTreeObserver(window);
 			return window.view_tree_observer;
 		} else {
-			floating_observer = new ViewTreeObserver(null);
+			/* AOSP: one floating observer until the view is attached, whose listeners are then merged */
+			if (floating_observer == null)
+				floating_observer = new ViewTreeObserver(null);
 			return floating_observer;
 		}
 	}
