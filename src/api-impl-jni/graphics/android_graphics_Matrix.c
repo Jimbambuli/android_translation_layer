@@ -1,4 +1,5 @@
 #include <graphene.h>
+#include <math.h>
 #include <stdint.h>
 
 #include "../defines.h"
@@ -345,9 +346,11 @@ JNIEXPORT void JNICALL Java_android_graphics_Matrix_native_1setRotate__JFFF(JNIE
 	graphene_matrix_translate(matrix, &GRAPHENE_POINT3D_INIT(px, py, 0));
 }
 
+/* SkMatrix::setRotate(degrees): the matrix becomes the rotation (graphene_matrix_rotate_z() alone would add it) */
 JNIEXPORT void JNICALL Java_android_graphics_Matrix_native_1setRotate__JF(JNIEnv *env, jclass class, jlong matrix_ptr, jfloat degrees)
 {
 	graphene_matrix_t *matrix = (graphene_matrix_t *)_PTR(matrix_ptr);
+	graphene_matrix_init_identity(matrix);
 	graphene_matrix_rotate_z(matrix, degrees);
 }
 
@@ -359,4 +362,114 @@ JNIEXPORT jboolean JNICALL Java_android_graphics_Matrix_native_1rectStaysRect(JN
 	float skew_y = graphene_matrix_get_value(matrix, 0, 1);
 	float scale_y = graphene_matrix_get_value(matrix, 1, 1);
 	return (!skew_x && !skew_y) || (!scale_x && !scale_y);
+}
+
+/* a matrix from SkMatrix's nine values, laid out as native_setValues() does */
+static void init_skia(graphene_matrix_t *m, float scale_x, float skew_x, float trans_x, float skew_y, float scale_y, float trans_y)
+{
+	float values4x4[4][4] = {
+		/* clang-format off */
+		{scale_x, skew_y, 0, 0},
+		{ skew_x, scale_y, 0, 0},
+		{      0,       0, 1, 0},
+		{trans_x, trans_y, 0, 1},
+		/* clang-format on */
+	};
+	graphene_matrix_init_from_float(m, *values4x4);
+}
+
+/* SkMatrix::setSkew(kx, ky, px, py) and setSkew(kx, ky) (px = py = 0) */
+static void init_skew(graphene_matrix_t *m, float kx, float ky, float px, float py)
+{
+	init_skia(m, 1, kx, -kx * py, ky, 1, -ky * px);
+}
+
+/* SkMatrix::setSinCos(sinV, cosV, px, py) and setSinCos(sinV, cosV) (px = py = 0) */
+static void init_sin_cos(graphene_matrix_t *m, float sin_v, float cos_v, float px, float py)
+{
+	const float one_minus_cos_v = 1 - cos_v;
+	init_skia(m, cos_v, -sin_v, sin_v * py + one_minus_cos_v * px, sin_v, cos_v, -sin_v * px + one_minus_cos_v * py);
+}
+
+JNIEXPORT void JNICALL Java_android_graphics_Matrix_native_1setSkew__JFFFF(JNIEnv *env, jclass class, jlong matrix_ptr, jfloat kx, jfloat ky, jfloat px, jfloat py)
+{
+	init_skew((graphene_matrix_t *)_PTR(matrix_ptr), kx, ky, px, py);
+}
+
+JNIEXPORT void JNICALL Java_android_graphics_Matrix_native_1setSkew__JFF(JNIEnv *env, jclass class, jlong matrix_ptr, jfloat kx, jfloat ky)
+{
+	init_skew((graphene_matrix_t *)_PTR(matrix_ptr), kx, ky, 0, 0);
+}
+
+/* SkMatrix::preSkew(): M' = M * S, the skew applies first */
+JNIEXPORT jboolean JNICALL Java_android_graphics_Matrix_native_1preSkew__JFFFF(JNIEnv *env, jclass class, jlong matrix_ptr, jfloat kx, jfloat ky, jfloat px, jfloat py)
+{
+	graphene_matrix_t *matrix = (graphene_matrix_t *)_PTR(matrix_ptr);
+	graphene_matrix_t skew;
+	init_skew(&skew, kx, ky, px, py);
+	graphene_matrix_multiply(&skew, matrix, matrix);
+	return true;
+}
+
+JNIEXPORT jboolean JNICALL Java_android_graphics_Matrix_native_1preSkew__JFF(JNIEnv *env, jclass class, jlong matrix_ptr, jfloat kx, jfloat ky)
+{
+	return Java_android_graphics_Matrix_native_1preSkew__JFFFF(env, class, matrix_ptr, kx, ky, 0, 0);
+}
+
+/* SkMatrix::postSkew(): M' = S * M, the skew applies last */
+JNIEXPORT jboolean JNICALL Java_android_graphics_Matrix_native_1postSkew__JFFFF(JNIEnv *env, jclass class, jlong matrix_ptr, jfloat kx, jfloat ky, jfloat px, jfloat py)
+{
+	graphene_matrix_t *matrix = (graphene_matrix_t *)_PTR(matrix_ptr);
+	graphene_matrix_t skew;
+	init_skew(&skew, kx, ky, px, py);
+	graphene_matrix_multiply(matrix, &skew, matrix);
+	return true;
+}
+
+JNIEXPORT jboolean JNICALL Java_android_graphics_Matrix_native_1postSkew__JFF(JNIEnv *env, jclass class, jlong matrix_ptr, jfloat kx, jfloat ky)
+{
+	return Java_android_graphics_Matrix_native_1postSkew__JFFFF(env, class, matrix_ptr, kx, ky, 0, 0);
+}
+
+JNIEXPORT void JNICALL Java_android_graphics_Matrix_native_1setSinCos__JFFFF(JNIEnv *env, jclass class, jlong matrix_ptr, jfloat sin_v, jfloat cos_v, jfloat px, jfloat py)
+{
+	init_sin_cos((graphene_matrix_t *)_PTR(matrix_ptr), sin_v, cos_v, px, py);
+}
+
+JNIEXPORT void JNICALL Java_android_graphics_Matrix_native_1setSinCos__JFF(JNIEnv *env, jclass class, jlong matrix_ptr, jfloat sin_v, jfloat cos_v)
+{
+	init_sin_cos((graphene_matrix_t *)_PTR(matrix_ptr), sin_v, cos_v, 0, 0);
+}
+
+/* SkMatrix::setConcat(a, b): a * b, b applies first; either may be this matrix */
+JNIEXPORT jboolean JNICALL Java_android_graphics_Matrix_native_1setConcat(JNIEnv *env, jclass class, jlong matrix_ptr, jlong a_ptr, jlong b_ptr)
+{
+	graphene_matrix_t result;
+	graphene_matrix_multiply((graphene_matrix_t *)_PTR(b_ptr), (graphene_matrix_t *)_PTR(a_ptr), &result);
+	graphene_matrix_init_from_matrix((graphene_matrix_t *)_PTR(matrix_ptr), &result);
+	return true;
+}
+
+/* SkMatrix::mapRadius(): the geometric mean of the lengths of the mapped vectors (radius, 0) and (0, radius);
+ * mapVectors() leaves out the translation, with perspective it maps the points and subtracts the mapped origin */
+JNIEXPORT jfloat JNICALL Java_android_graphics_Matrix_native_1mapRadius(JNIEnv *env, jclass class, jlong matrix_ptr, jfloat radius)
+{
+	graphene_matrix_t *matrix = (graphene_matrix_t *)_PTR(matrix_ptr);
+	graphene_point_t vec[2];
+	if (has_perspective(matrix)) {
+		graphene_point_t origin;
+		map_point_perspective(matrix, &GRAPHENE_POINT_INIT(0, 0), &origin);
+		map_point_perspective(matrix, &GRAPHENE_POINT_INIT(radius, 0), &vec[0]);
+		map_point_perspective(matrix, &GRAPHENE_POINT_INIT(0, radius), &vec[1]);
+		for (int i = 0; i < 2; i++) {
+			vec[i].x -= origin.x;
+			vec[i].y -= origin.y;
+		}
+	} else {
+		vec[0] = GRAPHENE_POINT_INIT(graphene_matrix_get_value(matrix, 0, 0) * radius, graphene_matrix_get_value(matrix, 0, 1) * radius);
+		vec[1] = GRAPHENE_POINT_INIT(graphene_matrix_get_value(matrix, 1, 0) * radius, graphene_matrix_get_value(matrix, 1, 1) * radius);
+	}
+	float d0 = sqrtf(vec[0].x * vec[0].x + vec[0].y * vec[0].y);
+	float d1 = sqrtf(vec[1].x * vec[1].x + vec[1].y * vec[1].y);
+	return sqrtf(d0 * d1);
 }

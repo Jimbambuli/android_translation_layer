@@ -879,9 +879,34 @@ public class Dialog implements Window.Callback, DialogInterface, KeyEvent.Callba
 		System.out.println("- onCreate - Dialog!");
 	}
 
-	protected void onStart() {}
+	private android.window.OnBackInvokedCallback mDefaultBackCallback;
 
-	protected void onStop() {}
+	/* AOSP Dialog.onStart(): the dialog's onBackPressed() becomes the default back callback where predictive
+	 * back is on. ATL's dialogs have no action bar (AOSP: mActionBar.setShowHideAnimationEnabled(true)) */
+	protected void onStart() {
+		if (allowsRegisterDefaultOnBackInvokedCallback() && context != null
+		    && android.window.WindowOnBackInvokedDispatcher.isOnBackInvokedCallbackEnabled(context)) {
+			// Add onBackPressed as default back behavior.
+			mDefaultBackCallback = this::onBackPressed;
+			getOnBackInvokedDispatcher().registerSystemOnBackInvokedCallback(mDefaultBackCallback);
+		}
+	}
+
+	/* AOSP Dialog.onStop() (without the action bar, as onStart()) */
+	protected void onStop() {
+		if (mDefaultBackCallback != null) {
+			getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(mDefaultBackCallback);
+			mDefaultBackCallback = null;
+		}
+	}
+
+	/**
+	 * Whether this dialog allows to register the default onBackInvokedCallback.
+	 * @hide
+	 */
+	protected boolean allowsRegisterDefaultOnBackInvokedCallback() {
+		return true;
+	}
 
 	private static final String DIALOG_SHOWING_TAG = "android:dialogShowing";
 

@@ -7,6 +7,22 @@
 
 #include "../generated_headers/android_widget_ScrollView.h"
 
+/* the scroll position lives in GTK's adjustments; View's scrollX/scrollY follow them (ScrollView.gtkScrollChanged()) */
+static void adjustment_value_changed_cb(GtkAdjustment *adjustment, GtkScrolledWindow *scrolled_window)
+{
+	GtkWidget *wrapper = gtk_widget_get_parent(GTK_WIDGET(scrolled_window));
+	if (!WRAPPER_IS_WIDGET(wrapper) || !WRAPPER_WIDGET(wrapper)->jobj)
+		return;
+	JNIEnv *env = get_jni_env();
+	J__ScrollView__gtkScrollChanged(env, WRAPPER_WIDGET(wrapper)->jobj,
+	                                (int)gtk_adjustment_get_value(gtk_scrolled_window_get_hadjustment(scrolled_window)),
+	                                (int)gtk_adjustment_get_value(gtk_scrolled_window_get_vadjustment(scrolled_window)));
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionDescribe(env);
+		(*env)->ExceptionClear(env);
+	}
+}
+
 JNIEXPORT jlong JNICALL Java_android_widget_ScrollView_native_1constructor(JNIEnv *env, jobject this, jobject context, jobject attrs)
 {
 	GtkWidget *wrapper = g_object_ref_sink(wrapper_widget_new());
@@ -17,6 +33,8 @@ JNIEXPORT jlong JNICALL Java_android_widget_ScrollView_native_1constructor(JNIEn
 	wrapper_widget_set_jobject(WRAPPER_WIDGET(wrapper), env, this);
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_window), viewport);
 	gtk_widget_set_name(scrolled_window, "ScrollView");
+	g_signal_connect(gtk_scrolled_window_get_hadjustment(GTK_SCROLLED_WINDOW(scrolled_window)), "value-changed", G_CALLBACK(adjustment_value_changed_cb), scrolled_window);
+	g_signal_connect(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(scrolled_window)), "value-changed", G_CALLBACK(adjustment_value_changed_cb), scrolled_window);
 	return _INTPTR(scrolled_window);
 }
 

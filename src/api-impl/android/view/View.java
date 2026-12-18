@@ -1193,6 +1193,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 		OnSystemUiVisibilityChangeListener mOnSystemUiVisibilityChangeListener;
 		private ArrayList<OnLayoutChangeListener> mOnLayoutChangeListeners;
 		private CopyOnWriteArrayList<OnAttachStateChangeListener> mOnAttachStateChangeListeners;
+		WindowInsetsAnimation.Callback mWindowInsetsAnimationCallback;
 	}
 
 	ListenerInfo mListenerInfo;
@@ -2476,11 +2477,13 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 	}
 	private static native void nativeInvalidate(long widget);
 
-	// called from native code for GTK widgets or from invalidate() for Java widgets
+	/* called from native code for GTK widgets or from invalidate() for Java widgets. AOSP (hardware accelerated)
+	 * ViewGroup.invalidateChild(): the parent hears onDescendantInvalidated(this, this), and each ViewGroup hands
+	 * it on to its own parent */
 	@Export
 	private void propagateInvalidation() {
-		for (View child = this; child.parent instanceof View; child = (View)child.parent)
-			child.parent.onDescendantInvalidated(child, this);
+		if (parent != null)
+			parent.onDescendantInvalidated(this, this);
 	}
 
 	protected native void native_setBackgroundColor(long widget, int color);
@@ -6377,7 +6380,49 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 	public boolean isForceDarkAllowed() {
 		return mForceDarkAllowed;
 	}
-	public void setWindowInsetsAnimationCallback(WindowInsetsAnimation.Callback callback) {}
+	/* AOSP View.setWindowInsetsAnimationCallback() and the dispatch of the callbacks; ATL's Window runs the
+	 * animations for the insets changes it knows (Window.startInsetsAnimation()) */
+	public void setWindowInsetsAnimationCallback(WindowInsetsAnimation.Callback callback) {
+		getListenerInfo().mWindowInsetsAnimationCallback = callback;
+	}
+
+	/**
+	 * @return {@code true} if any {@link WindowInsetsAnimation.Callback} is registered on the view
+	 *         or view tree of the sub-hierarchy {@code false} otherwise.
+	 * @hide
+	 */
+	public boolean hasWindowInsetsAnimationCallback() {
+		return getListenerInfo().mWindowInsetsAnimationCallback != null;
+	}
+
+	public void dispatchWindowInsetsAnimationPrepare(WindowInsetsAnimation animation) {
+		if (mListenerInfo != null && mListenerInfo.mWindowInsetsAnimationCallback != null) {
+			mListenerInfo.mWindowInsetsAnimationCallback.onPrepare(animation);
+		}
+	}
+
+	public WindowInsetsAnimation.Bounds dispatchWindowInsetsAnimationStart(WindowInsetsAnimation animation,
+	                                                                     WindowInsetsAnimation.Bounds bounds) {
+		if (mListenerInfo != null && mListenerInfo.mWindowInsetsAnimationCallback != null) {
+			return mListenerInfo.mWindowInsetsAnimationCallback.onStart(animation, bounds);
+		}
+		return bounds;
+	}
+
+	public WindowInsets dispatchWindowInsetsAnimationProgress(WindowInsets insets,
+	                                                         List<WindowInsetsAnimation> runningAnimations) {
+		if (mListenerInfo != null && mListenerInfo.mWindowInsetsAnimationCallback != null) {
+			return mListenerInfo.mWindowInsetsAnimationCallback.onProgress(insets, runningAnimations);
+		} else {
+			return insets;
+		}
+	}
+
+	public void dispatchWindowInsetsAnimationEnd(WindowInsetsAnimation animation) {
+		if (mListenerInfo != null && mListenerInfo.mWindowInsetsAnimationCallback != null) {
+			mListenerInfo.mWindowInsetsAnimationCallback.onEnd(animation);
+		}
+	}
 	public void setViewTranslationCallback(ViewTranslationCallback callback) {}
 	public void clearViewTranslationCallback() {}
 	/* as AOSP: from the view's coordinates to those of its window (Compose positions its popups by

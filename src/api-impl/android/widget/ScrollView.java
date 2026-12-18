@@ -5,6 +5,8 @@ import android.content.res.TypedArray;
 import android.graphics.Rect;
 import android.os.Build;
 import android.util.AttributeSet;
+import android.atl.annotation.Export;
+import android.view.FocusFinder;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -13,6 +15,7 @@ import com.android.internal.R;
 
 public class ScrollView extends FrameLayout {
 	private boolean mFillViewport;
+	private final Rect mTempRect = new Rect();
 
 	public ScrollView(Context context, AttributeSet attrs) {
 		this(context, attrs, R.attr.scrollViewStyle);
@@ -55,6 +58,23 @@ public class ScrollView extends FrameLayout {
 		if (getChildCount() == 0)
 			return;
 		gtk(() -> native_scrollTo(widget, x, y, false));
+	}
+
+	/* AOSP ScrollView.scrollTo(): the position within the scroll range. The position lives in GTK's adjustments
+	 * (which clamp it the same way); View.scrollTo() follows when they change (gtkScrollChanged()) */
+	@Override
+	public void scrollTo(int x, int y) {
+		if (getChildCount() > 0) {
+			gtk(() -> native_scrollTo(widget, x, y, false));
+		}
+	}
+
+	/* called from native code when GTK's adjustments change: AOSP ScrollView moves by View.scrollTo() (from
+	 * scrollTo(), computeScroll() and onOverScrolled()), which keeps getScrollX()/getScrollY() and calls
+	 * onScrollChanged() and the OnScrollChangeListener */
+	@Export
+	private void gtkScrollChanged(int x, int y) {
+		super.scrollTo(x, y);
 	}
 
 	@Override
@@ -173,8 +193,7 @@ public class ScrollView extends FrameLayout {
 		}
 	}
 
-	/** AOSP executeKeyEvent(): keys that scroll; arrowScroll() scrolls by getMaxScrollAmount() without the focus search,
-	 * as AOSP does when no next focus is found. */
+	/** AOSP executeKeyEvent(): keys that scroll */
 	public boolean executeKeyEvent(KeyEvent event) {
 		if (getChildCount() == 0)
 			return false;
@@ -183,16 +202,14 @@ public class ScrollView extends FrameLayout {
 			switch (event.getKeyCode()) {
 				case KeyEvent.KEYCODE_DPAD_UP:
 					if (!event.isAltPressed()) {
-						smoothScrollBy(0, -getMaxScrollAmount());
-						handled = true;
+						handled = arrowScroll(View.FOCUS_UP);
 					} else {
 						handled = fullScroll(View.FOCUS_UP);
 					}
 					break;
 				case KeyEvent.KEYCODE_DPAD_DOWN:
 					if (!event.isAltPressed()) {
-						smoothScrollBy(0, getMaxScrollAmount());
-						handled = true;
+						handled = arrowScroll(View.FOCUS_DOWN);
 					} else {
 						handled = fullScroll(View.FOCUS_DOWN);
 					}
@@ -217,7 +234,99 @@ public class ScrollView extends FrameLayout {
 		return handled;
 	}
 
-	/* AOSP: whether arrowScroll() scrolls smoothly; ATL keeps the setting, GTK scrolls on its own */
+	/**
+	 * Handle scrolling in response to an up or down arrow click.
+	 *
+	 * @param direction The direction corresponding to the arrow key that was
+	 *                  pressed
+	 * @return True if we consumed the event, false otherwise
+	 */
+	public boolean arrowScroll(int direction) {
+
+		View currentFocused = findFocus();
+		if (currentFocused == this) currentFocused = null;
+
+		View nextFocused = FocusFinder.getInstance().findNextFocus(this, currentFocused, direction);
+
+		final int maxJump = getMaxScrollAmount();
+
+		if (nextFocused != null && isWithinDeltaOfScreen(nextFocused, maxJump, getHeight())) {
+			nextFocused.getDrawingRect(mTempRect);
+			offsetDescendantRectToMyCoords(nextFocused, mTempRect);
+			int scrollDelta = computeScrollDeltaToGetChildRectOnScreen(mTempRect);
+			doScrollY(scrollDelta);
+			nextFocused.requestFocus(direction);
+		} else {
+			// no new focus
+			int scrollDelta = maxJump;
+
+			if (direction == View.FOCUS_UP && getScrollY() < scrollDelta) {
+				scrollDelta = getScrollY();
+			} else if (direction == View.FOCUS_DOWN) {
+				if (getChildCount() > 0) {
+					int daBottom = getChildAt(0).getBottom();
+					int screenBottom = getScrollY() + getHeight() - getPaddingBottom();
+					if (daBottom - screenBottom < maxJump) {
+						scrollDelta = daBottom - screenBottom;
+					}
+				}
+			}
+			if (scrollDelta == 0) {
+				return false;
+			}
+			doScrollY(direction == View.FOCUS_DOWN ? scrollDelta : -scrollDelta);
+		}
+
+		if (currentFocused != null && currentFocused.isFocused()
+		    && isOffScreen(currentFocused)) {
+			// previously focused item still has focus and is off screen, give
+			// it up (take it back to ourselves)
+			// (also, need to temporarily force FOCUS_BEFORE_DESCENDANTS so we are
+			// sure to get it)
+			final int descendantFocusability = getDescendantFocusability(); // save
+			setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+			requestFocus();
+			setDescendantFocusability(descendantFocusability); // restore
+		}
+		return true;
+	}
+
+	/**
+	 * @return whether the descendant of this scroll view is scrolled off
+	 *  screen.
+	 */
+	private boolean isOffScreen(View descendant) {
+		return !isWithinDeltaOfScreen(descendant, 0, getHeight());
+	}
+
+	/**
+	 * @return whether the descendant of this scroll view is within delta
+	 *  pixels of being on the screen.
+	 */
+	private boolean isWithinDeltaOfScreen(View descendant, int delta, int height) {
+		descendant.getDrawingRect(mTempRect);
+		offsetDescendantRectToMyCoords(descendant, mTempRect);
+
+		return (mTempRect.bottom + delta) >= getScrollY()
+		    && (mTempRect.top - delta) <= (getScrollY() + height);
+	}
+
+	/**
+	 * Smooth scroll by a Y delta (AOSP: scrollBy() without smooth scrolling; GTK moves at once either way)
+	 *
+	 * @param delta the number of pixels to scroll by on the Y axis
+	 */
+	private void doScrollY(int delta) {
+		if (delta != 0) {
+			if (mSmoothScrollingEnabled) {
+				smoothScrollBy(0, delta);
+			} else {
+				scrollBy(0, delta);
+			}
+		}
+	}
+
+	/* AOSP: whether arrowScroll() scrolls smoothly */
 	private boolean mSmoothScrollingEnabled = true;
 
 	public boolean isSmoothScrollingEnabled() {

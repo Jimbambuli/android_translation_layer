@@ -528,10 +528,16 @@ public class Process {
 	 * not have permission to modify the given thread, or to use the given
 	 * priority.
 	 */
-	public static final /*native*/ void setThreadPriority(int tid, int priority)
+	public static final void setThreadPriority(int tid, int priority)
 	    throws IllegalArgumentException, SecurityException {
-		// TODO - this is clearly not critical
+		/* AOSP without com.android.libcore.Flags.nicenessApis() (ART does not keep the niceness here). The newer
+		 * AOSP source rejects priorities outside -20..19 here; the Android 16 release (emulator image, API 36)
+		 * does not, setpriority() clamps them */
+		setThreadPriorityNative(tid, priority);
 	}
+
+	private static native void setThreadPriorityNative(int tid, int priority)
+	    throws IllegalArgumentException, SecurityException;
 
 	/**
 	 * Call with 'false' to cause future calls to {@link #setThreadPriority(int)} to
@@ -603,8 +609,11 @@ public class Process {
 	 *
 	 * @see #setThreadPriority(int, int)
 	 */
-	public static final /*native*/ void setThreadPriority(int priority)
-	    throws IllegalArgumentException, SecurityException {}
+	public static final void setThreadPriority(int priority)
+	    throws IllegalArgumentException, SecurityException {
+		/* AOSP without com.android.libcore.Flags.nicenessApis(): the calling thread's tid */
+		setThreadPriority(myTid(), priority);
+	}
 
 	/**
 	 * Return the current priority of a thread, based on Linux priorities.

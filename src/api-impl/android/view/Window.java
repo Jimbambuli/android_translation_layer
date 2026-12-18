@@ -1678,9 +1678,72 @@ public class Window {
 		boolean shown = osk && (byIme || mFullWidth == w);
 		if (shown != mImeShown) {
 			mImeShown = shown;
-			requestApplyInsets();
+			startImeInsetsAnimation(shown);
 		}
 		return byIme;
+	}
+
+	/* AOSP InsetsController.InternalAnimationControlListener for the IME of a window it does not overlap
+	 * (hasZeroInsetsIme): ANIMATION_DURATION_UNSYNC_IME_MS, LINEAR_OUT_SLOW_IN_INTERPOLATOR to show and
+	 * FAST_OUT_LINEAR_IN_INTERPOLATOR to hide, the alpha in half the time to show. The IME is the only insets
+	 * source of an ATL window; the system bars have none on the desktop, and AOSP animates no type without a
+	 * source (control), so their visibility changes (setInsetsVisible()) only dispatch the new insets */
+	private static final int ANIMATION_DURATION_UNSYNC_IME_MS = 200;
+	private static final android.view.animation.Interpolator LINEAR_OUT_SLOW_IN_INTERPOLATOR =
+	    new android.view.animation.PathInterpolator(0, 0, 0.2f, 1f);
+	private static final android.view.animation.Interpolator FAST_OUT_LINEAR_IN_INTERPOLATOR =
+	    new android.view.animation.PathInterpolator(0.4f, 0f, 1f, 1f);
+	private android.animation.ValueAnimator mImeAnimator;
+
+	/* AOSP InsetsController.startAnimation(): onPrepare(), the insets of the new state, onStart() before the next
+	 * frame, onProgress() on every frame of the animator, onEnd() at its end (also when a new one cancels it) */
+	private void startImeInsetsAnimation(final boolean show) {
+		if (mImeAnimator != null) {
+			mImeAnimator.cancel();
+			mImeAnimator = null;
+		}
+		final View decor = decorView;
+		if (decor == null || !decor.hasWindowInsetsAnimationCallback()) {
+			requestApplyInsets();
+			return;
+		}
+		final android.view.animation.Interpolator insetsInterpolator = show ? LINEAR_OUT_SLOW_IN_INTERPOLATOR : FAST_OUT_LINEAR_IN_INTERPOLATOR;
+		final WindowInsetsAnimation animation = new WindowInsetsAnimation(WindowInsets.Type.ime(), insetsInterpolator,
+		                                                                  ANIMATION_DURATION_UNSYNC_IME_MS);
+		decor.dispatchWindowInsetsAnimationPrepare(animation);
+		requestApplyInsets();
+		final android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
+		mImeAnimator = animator;
+		new Handler(Looper.getMainLooper()).post(new Runnable() {
+			@Override
+			public void run() {
+				if (mImeAnimator != animator)
+					return; // cancelled before it started, AOSP dispatches no onEnd() then either
+				decor.dispatchWindowInsetsAnimationStart(animation, new WindowInsetsAnimation.Bounds(Insets.NONE, Insets.NONE));
+				final java.util.List<WindowInsetsAnimation> running = java.util.Collections.singletonList(animation);
+				animator.setDuration(ANIMATION_DURATION_UNSYNC_IME_MS);
+				animator.setInterpolator(new android.view.animation.LinearInterpolator());
+				animator.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+					@Override
+					public void onAnimationUpdate(android.animation.ValueAnimator a) {
+						float rawFraction = a.getAnimatedFraction();
+						float alphaFraction = show ? rawFraction : 1 - rawFraction;
+						animation.setFraction(rawFraction);
+						animation.setAlpha(show ? Math.min(1f, 2 * alphaFraction) : FAST_OUT_LINEAR_IN_INTERPOLATOR.getInterpolation(alphaFraction));
+						decor.dispatchWindowInsetsAnimationProgress(getWindowInsets(), running);
+					}
+				});
+				animator.addListener(new android.animation.AnimatorListenerAdapter() {
+					@Override
+					public void onAnimationEnd(android.animation.Animator a) {
+						if (mImeAnimator == animator)
+							mImeAnimator = null;
+						decor.dispatchWindowInsetsAnimationEnd(animation);
+					}
+				});
+				animator.start();
+			}
+		});
 	}
 
 	/** @hide */

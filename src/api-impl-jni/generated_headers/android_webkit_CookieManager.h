@@ -55,6 +55,14 @@ JNIEXPORT jboolean JNICALL Java_android_webkit_CookieManager_native_1removeSessi
 JNIEXPORT void JNICALL Java_android_webkit_CookieManager_native_1setAcceptPolicy
   (JNIEnv *, jclass, jint);
 
+/*
+ * Class:     android_webkit_CookieManager
+ * Method:    native_flush
+ * Signature: ()V
+ */
+JNIEXPORT void JNICALL Java_android_webkit_CookieManager_native_1flush
+  (JNIEnv *, jclass);
+
 #ifdef __cplusplus
 }
 #endif

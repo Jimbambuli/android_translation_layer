@@ -188,8 +188,11 @@ void wrapper_widget_allocate(GtkWidget *widget, int width, int height, int basel
 			(*env)->ExceptionDescribe(env);
 			(*env)->ExceptionClear(env);
 		}
-		allocation.x = -J__View__getScrollX(env, wrapper->jobj);
-		allocation.y = -J__View__getScrollY(env, wrapper->jobj);
+		/* a ScrollView's position is the one of its GtkScrolledWindow (its scrollX/scrollY follow it) */
+		if (!GTK_IS_SCROLLED_WINDOW(wrapper->child)) {
+			allocation.x = -J__View__getScrollX(env, wrapper->jobj);
+			allocation.y = -J__View__getScrollY(env, wrapper->jobj);
+		}
 	}
 
 	if (ATL_IS_ANDROID_LAYOUT(gtk_widget_get_layout_manager(wrapper->child))) {
