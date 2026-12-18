@@ -324,7 +324,9 @@ public final class ATLLoadedApp {
 		if (play_services.contains(pkg.packageName)) {
 			ATLSigHelper.addGMSSignatures(pkg);
 		}
+		/* AOSP ApplicationInfo.setBaseResourcePath(): publicSourceDir is the base APK as well */
 		pkg.applicationInfo.sourceDir = mainApk;
+		pkg.applicationInfo.publicSourceDir = mainApk;
 		setSplits(pkg.applicationInfo, mainApk, apkPaths);
 		parseSplitApks(packageParser, pkg, mainApk, classLoader, outError);
 		if (primary)
