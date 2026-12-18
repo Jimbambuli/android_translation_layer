@@ -37,6 +37,30 @@ public class Window {
 	public static final int FEATURE_CONTENT_TRANSITIONS = 12;
 	public static final int FEATURE_ACTIVITY_TRANSITIONS = 13;
 	public static final int FEATURE_MAX = FEATURE_ACTIVITY_TRANSITIONS;
+	/** Flag for setting the progress bar's visibility to VISIBLE */
+	@Deprecated
+	public static final int PROGRESS_VISIBILITY_ON = -1;
+	/** Flag for setting the progress bar's visibility to GONE */
+	@Deprecated
+	public static final int PROGRESS_VISIBILITY_OFF = -2;
+	/** Flag for setting the progress bar's indeterminate mode on */
+	@Deprecated
+	public static final int PROGRESS_INDETERMINATE_ON = -3;
+	/** Flag for setting the progress bar's indeterminate mode off */
+	@Deprecated
+	public static final int PROGRESS_INDETERMINATE_OFF = -4;
+	/** Starting value for the (primary) progress */
+	@Deprecated
+	public static final int PROGRESS_START = 0;
+	/** Ending value for the (primary) progress */
+	@Deprecated
+	public static final int PROGRESS_END = 10000;
+	/** Lowest possible value for the secondary progress */
+	@Deprecated
+	public static final int PROGRESS_SECONDARY_START = 20000;
+	/** Highest possible value for the secondary progress */
+	@Deprecated
+	public static final int PROGRESS_SECONDARY_END = 30000;
 	public static final int DEFAULT_FEATURES = (1 << FEATURE_OPTIONS_PANEL) | (1 << FEATURE_CONTEXT_MENU);
 
 	/* AOSP Window.mFeatures: the features the window has, from its start the default ones; the theme adds its own in
