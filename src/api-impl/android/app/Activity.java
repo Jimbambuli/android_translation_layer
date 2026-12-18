@@ -2271,7 +2271,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		if (windowHiddenByStop) {
 			windowHiddenByStop = false;
 			if (window != null && window.peekDecorView() != null)
-				window.peekDecorView().dispatchWindowVisibilityChanged(View.VISIBLE);
+				window.dispatchWindowVisibilityChanged(View.VISIBLE);
 		}
 		performPostStart();
 	}
@@ -2397,7 +2397,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		/* AOSP handleStopActivity(): after onStop() the window is made invisible (updateVisibility()), which its views
 		 * see in onWindowVisibilityChanged(): a SurfaceView destroys its surface */
 		if (window != null && window.peekDecorView() != null) {
-			window.peekDecorView().dispatchWindowVisibilityChanged(View.GONE);
+			window.dispatchWindowVisibilityChanged(View.GONE);
 			windowHiddenByStop = true;
 		}
 		/* AOSP performStop(): the cursors managed by the activity are deactivated */

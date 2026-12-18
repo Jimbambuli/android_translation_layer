@@ -386,6 +386,15 @@ public class Window {
 		}
 	}
 
+	/* AOSP ViewRootImpl.performTraversals(): when the visibility of the window changes, its views and the
+	 * listeners of its ViewTreeObserver are told */
+	public void dispatchWindowVisibilityChanged(int visibility) {
+		if (decorView != null)
+			decorView.dispatchWindowVisibilityChanged(visibility);
+		if (view_tree_observer != null)
+			view_tree_observer.dispatchOnWindowVisibilityChange(visibility);
+	}
+
 	public void set_native_window(long native_window) {
 		this.native_window = native_window;
 		set_jobject(native_window, this);
