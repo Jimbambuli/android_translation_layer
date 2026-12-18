@@ -357,6 +357,10 @@ extern "C" {
 #define android_widget_ScrollView_REQUESTED_FRAME_RATE_CATEGORY_NORMAL -3.0f
 #undef android_widget_ScrollView_REQUESTED_FRAME_RATE_CATEGORY_HIGH
 #define android_widget_ScrollView_REQUESTED_FRAME_RATE_CATEGORY_HIGH -4.0f
+#undef android_widget_ScrollView_SCREEN_STATE_OFF
+#define android_widget_ScrollView_SCREEN_STATE_OFF 0L
+#undef android_widget_ScrollView_SCREEN_STATE_ON
+#define android_widget_ScrollView_SCREEN_STATE_ON 1L
 #undef android_widget_ScrollView_AUTOFILL_TYPE_NONE
 #define android_widget_ScrollView_AUTOFILL_TYPE_NONE 0L
 #undef android_widget_ScrollView_AUTOFILL_TYPE_TEXT
