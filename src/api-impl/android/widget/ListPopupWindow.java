@@ -38,6 +38,7 @@ import android.view.ViewParent;
 import android.view.WindowManager;
 import android.widget.AdapterView.OnItemSelectedListener;
 import com.android.internal.R;
+import com.android.internal.view.menu.ShowableListMenu;
 
 /**
  * A ListPopupWindow anchors itself to a host view and displays a
@@ -53,7 +54,7 @@ import com.android.internal.R;
  * @see android.widget.AutoCompleteTextView
  * @see android.widget.Spinner
  */
-public class ListPopupWindow {
+public class ListPopupWindow implements ShowableListMenu {
 	private static final String TAG = "ListPopupWindow";
 	private static final boolean DEBUG = false;
 
@@ -1139,14 +1140,14 @@ public class ListPopupWindow {
 	 * @param src the view on which the resulting listener will be set
 	 * @return a touch listener that controls drag-to-open behavior
 	 */
-	// public OnTouchListener createDragToOpenListener(View src) {
-	// 	return new ForwardingListener(src) {
-	// 		@Override
-	// 		public ShowableListMenu getPopup() {
-	// 			return ListPopupWindow.this;
-	// 		}
-	// 	};
-	// }
+	public OnTouchListener createDragToOpenListener(View src) {
+		return new ForwardingListener(src) {
+			@Override
+			public ShowableListMenu getPopup() {
+				return ListPopupWindow.this;
+			}
+		};
+	}
 
 	/**
 	 * <p>Builds the popup window's content and returns the height the popup
