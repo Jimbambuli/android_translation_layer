@@ -48,6 +48,14 @@ public class TelecomManager {
 		return false;
 	}
 
+	/**
+	 * Returns whether TTY is supported on this device.
+	 */
+	/* AOSP isTtySupported(): false when getTelecomService() is null */
+	public boolean isTtySupported() {
+		return false;
+	}
+
 	public PhoneAccount getPhoneAccount(PhoneAccountHandle account) {
 		return null;
 	}
