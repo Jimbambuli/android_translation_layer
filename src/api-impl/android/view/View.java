@@ -5051,6 +5051,14 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 		return (li != null && li.mOnClickListener != null);
 	}
 
+	/**
+	 * Return whether this view has an attached OnLongClickListener.  Returns
+	 * true if there is a listener, false if there is none.
+	 */
+	public boolean hasOnLongClickListeners() {
+		return on_long_click_listener != null;
+	}
+
 	/* AOSP View.getRawTextAlignment() / setTextAlignment() (the GTK style classes follow the raw value) */
 	public int getRawTextAlignment() {
 		return (mPrivateFlags2 & PFLAG2_TEXT_ALIGNMENT_MASK) >> PFLAG2_TEXT_ALIGNMENT_MASK_SHIFT;
@@ -7276,6 +7284,34 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 	/* AOSP View.onWindowVisibilityChanged(): a view is told when the visibility of its window changes; ATL's window
 	 * is visible while the view is attached */
 	protected void onWindowVisibilityChanged(int visibility) {
+	}
+
+	/**
+	 * Indicates that the screen has changed state and is now off.
+	 *
+	 * @see #onScreenStateChanged(int)
+	 */
+	public static final int SCREEN_STATE_OFF = 0x0;
+
+	/**
+	 * Indicates that the screen has changed state and is now on.
+	 *
+	 * @see #onScreenStateChanged(int)
+	 */
+	public static final int SCREEN_STATE_ON = 0x1;
+
+	/**
+	 * This method is called whenever the state of the screen this view is
+	 * attached to changes. A state change will usually occurs when the screen
+	 * turns on or off (whether it happens automatically or the user does it
+	 * manually.)
+	 *
+	 * @param screenState The new state of the screen. Can be either
+	 *                    {@link #SCREEN_STATE_ON} or {@link #SCREEN_STATE_OFF}
+	 */
+	/* AOSP ViewRootImpl calls it through dispatchScreenStateChanged() when the display turns on or off; ATL is
+	 * not told about the display state, so it is not called */
+	public void onScreenStateChanged(int screenState) {
 	}
 
 	public void dispatchWindowVisibilityChanged(int visibility) {
