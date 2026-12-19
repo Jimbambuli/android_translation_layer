@@ -172,9 +172,14 @@ void zygote_run(JNIEnv *env, int fd)
 			if (isolated)
 				setenv("ATL_PROCESS_ISOLATED", "1", 1);
 			unsetenv("ATL_ZYGOTE_FD");
+			/* like the zygote's SpecializeCommon(): the native bridge the zygote loaded is pre-initialized for an
+			 * app that needs it, and ZygoteHooks.postForkChild() gets the app's instruction set, so the runtime
+			 * initializes the bridge instead of unloading it (NULL: unloads it, the app has no bridged code) */
+			const char *instruction_set = pre_initialize_native_bridge();
+			jstring isa = instruction_set ? (*env)->NewStringUTF(env, instruction_set) : NULL;
 			/* like ZygoteHooks.postForkChild() and postForkCommon(): the runtime's threads, the signal catcher and
 			 * a seed of its own for Math.random() */
-			(*env)->CallStaticVoidMethod(env, hooks, post_fork_child, token, 0, JNI_FALSE, JNI_FALSE, NULL);
+			(*env)->CallStaticVoidMethod(env, hooks, post_fork_child, token, 0, JNI_FALSE, JNI_FALSE, isa);
 			check_exception(env, "ZygoteHooks.nativePostForkChild()");
 			struct timespec now;
 			clock_gettime(CLOCK_MONOTONIC, &now);

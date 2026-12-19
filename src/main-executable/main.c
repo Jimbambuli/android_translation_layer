@@ -102,6 +102,7 @@ bool NativeBridgeAvailable(void);
 bool NeedsNativeBridge(const char *instruction_set);
 bool PreInitializeNativeBridge(const char *app_data_dir, const char *instruction_set);
 bool InitializeNativeBridge(JNIEnv *env, const char *instruction_set);
+bool NativeBridgeInitialized(void);
 
 /* AOSP VMRuntime.ABI_TO_INSTRUCTION_SET_MAP */
 static const char *abi_to_instruction_set(const char *abi)
@@ -844,19 +845,37 @@ static JNIEnv *start_runtime(char *apk_classpath, char *apk_name, struct jni_cal
 	return env;
 }
 
-static void init_native_bridge(JNIEnv *env, const char *instruction_set)
+/* PreInitializeNativeBridge() for an app that needs the bridge, as the zygote's SpecializeCommon() does in the
+ * process it forks for the app; returns the app's instruction set for InitializeNativeBridge(), NULL without bridge
+ * (main process: init_native_bridge(); a process forked from the app's zygote: zygote.c, before postForkChild()) */
+const char *pre_initialize_native_bridge(void)
 {
+	const char *instruction_set = app_abi ? abi_to_instruction_set(app_abi) : NULL;
 	if (!instruction_set || !NativeBridgeAvailable() || !NeedsNativeBridge(instruction_set))
-		return;
+		return NULL;
 	fprintf(stderr, "native bridge: %s runs %s code\n", native_bridge(), instruction_set);
 	/* the app's data directory as Android has it, without the trailing '/' (the bridge takes the last part of
 	 * <data dir>/code_cache as the app's name) */
 	char *data_dir = g_strdup(app_data_dir);
 	for (size_t len = strlen(data_dir); len > 1 && data_dir[len - 1] == '/'; len--)
 		data_dir[len - 1] = '\0';
-	if (!PreInitializeNativeBridge(data_dir, instruction_set) || !InitializeNativeBridge(env, instruction_set))
-		fprintf(stderr, "native bridge: initialization for %s failed\n", instruction_set);
+	bool ok = PreInitializeNativeBridge(data_dir, instruction_set);
 	g_free(data_dir);
+	if (!ok) {
+		fprintf(stderr, "native bridge: initialization for %s failed\n", instruction_set);
+		return NULL;
+	}
+	return instruction_set;
+}
+
+static void init_native_bridge(JNIEnv *env)
+{
+	/* a process forked from the app's zygote: ZygoteHooks.postForkChild() initialized it */
+	if (NativeBridgeInitialized())
+		return;
+	const char *instruction_set = pre_initialize_native_bridge();
+	if (instruction_set && !InitializeNativeBridge(env, instruction_set))
+		fprintf(stderr, "native bridge: initialization for %s failed\n", instruction_set);
 }
 
 /* The first time the window is on screen: tells whoever started ATL (ATL_READY_FILE, the APK Starter shows
@@ -1018,8 +1037,7 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 		extract_from_apk(lib_prefix, "lib/");
 		g_free(lib_prefix);
 	}
-	if (app_abi)
-		init_native_bridge(env, abi_to_instruction_set(app_abi));
+	init_native_bridge(env);
 
 	// construct Application
 	application_object = J__Context__createApplication(env, _INTPTR(window));
