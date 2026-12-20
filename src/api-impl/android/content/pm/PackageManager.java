@@ -2305,7 +2305,20 @@ public class PackageManager {
 	 */
 	public ActivityInfo getReceiverInfo(ComponentName component,
 	                                    int flags) throws NameNotFoundException {
-		return null;
+		/* like getActivityInfo(): the receivers come with the package info; AOSP names the component in the exception */
+		PackageInfo packageInfo;
+		try {
+			packageInfo = getPackageInfo(component.getPackageName(), flags | GET_RECEIVERS);
+		} catch (NameNotFoundException e) {
+			throw new NameNotFoundException(component.toString());
+		}
+		if (packageInfo.receivers != null) {
+			for (ActivityInfo info : packageInfo.receivers) {
+				if (info.name.equals(component.getClassName()))
+					return info;
+			}
+		}
+		throw new NameNotFoundException(component.toString());
 	}
 
 	/**
