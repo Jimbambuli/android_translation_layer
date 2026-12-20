@@ -1510,6 +1510,252 @@ public class PackageManager {
 	@SdkConstant(SdkConstantType.FEATURE)
 	public static final String FEATURE_DEVICE_ADMIN = "android.software.device_admin";
 
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS = "android.software.activities_on_secondary_displays";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_AUDIO_PRO = "android.hardware.audio.pro";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_AUDIO_SPATIAL_HEADTRACKING_LOW_LATENCY = "android.hardware.audio.spatial.headtracking.low_latency";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_AUTOFILL = "android.software.autofill";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_BACKUP = "android.software.backup";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_BLUETOOTH_LE_CHANNEL_SOUNDING = "android.hardware.bluetooth_le.channel_sounding";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_CAMERA_AR = "android.hardware.camera.ar";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_CAMERA_CAPABILITY_MANUAL_POST_PROCESSING = "android.hardware.camera.capability.manual_post_processing";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_CAMERA_CAPABILITY_MANUAL_SENSOR = "android.hardware.camera.capability.manual_sensor";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_CAMERA_CAPABILITY_RAW = "android.hardware.camera.capability.raw";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_CAMERA_CONCURRENT = "android.hardware.camera.concurrent";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_CAMERA_LEVEL_FULL = "android.hardware.camera.level.full";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_CANT_SAVE_STATE = "android.software.cant_save_state";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_COMPANION_DEVICE_SETUP = "android.software.companion_device_setup";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_CONNECTION_SERVICE = "android.software.connectionservice";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_CONTROLS = "android.software.controls";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_CREDENTIALS = "android.software.credentials";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_DEVICE_LOCK = "android.software.device_lock";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_EMBEDDED = "android.hardware.type.embedded";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_ETHERNET = "android.hardware.ethernet";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_FREEFORM_WINDOW_MANAGEMENT = "android.software.freeform_window_management";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_GAMEPAD = "android.hardware.gamepad";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_HARDWARE_KEYSTORE = "android.hardware.hardware_keystore";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_HIFI_SENSORS = "android.hardware.sensor.hifi_sensors";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_IDENTITY_CREDENTIAL_HARDWARE = "android.hardware.identity_credential";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_IDENTITY_CREDENTIAL_HARDWARE_DIRECT_ACCESS = "android.hardware.identity_credential_direct_access";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_IPSEC_TUNNELS = "android.software.ipsec_tunnels";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_IPSEC_TUNNEL_MIGRATION = "android.software.ipsec_tunnel_migration";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_KEYSTORE_APP_ATTEST_KEY = "android.hardware.keystore.app_attest_key";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_KEYSTORE_LIMITED_USE_KEY = "android.hardware.keystore.limited_use_key";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_KEYSTORE_SINGLE_USE_KEY = "android.hardware.keystore.single_use_key";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_LEANBACK_ONLY = "android.software.leanback_only";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_LIVE_TV = "android.software.live_tv";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_MANAGED_USERS = "android.software.managed_users";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_MIDI = "android.software.midi";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_NFC_BEAM = "android.sofware.nfc.beam";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_NFC_HOST_CARD_EMULATION_NFCF = "android.hardware.nfc.hcef";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_NFC_OFF_HOST_CARD_EMULATION_ESE = "android.hardware.nfc.ese";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_NFC_OFF_HOST_CARD_EMULATION_UICC = "android.hardware.nfc.uicc";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_OPENGLES_DEQP_LEVEL = "android.software.opengles.deqp.level";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_OPENGLES_EXTENSION_PACK = "android.hardware.opengles.aep";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_PC = "android.hardware.type.pc";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_PRINTING = "android.software.print";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_RAM_LOW = "android.hardware.ram.low";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_RAM_NORMAL = "android.hardware.ram.normal";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SECURELY_REMOVES_USERS = "android.software.securely_removes_users";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SECURE_LOCK_SCREEN = "android.software.secure_lock_screen";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SECURITY_MODEL_COMPATIBLE = "android.hardware.security.model.compatible";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SENSOR_ACCELEROMETER_LIMITED_AXES = "android.hardware.sensor.accelerometer_limited_axes";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SENSOR_ACCELEROMETER_LIMITED_AXES_UNCALIBRATED = "android.hardware.sensor.accelerometer_limited_axes_uncalibrated";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SENSOR_AMBIENT_TEMPERATURE = "android.hardware.sensor.ambient_temperature";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SENSOR_DYNAMIC_HEAD_TRACKER = "android.hardware.sensor.dynamic.head_tracker";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SENSOR_GYROSCOPE_LIMITED_AXES = "android.hardware.sensor.gyroscope_limited_axes";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SENSOR_GYROSCOPE_LIMITED_AXES_UNCALIBRATED = "android.hardware.sensor.gyroscope_limited_axes_uncalibrated";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SENSOR_HEADING = "android.hardware.sensor.heading";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SENSOR_HEART_RATE = "android.hardware.sensor.heartrate";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SENSOR_HEART_RATE_ECG = "android.hardware.sensor.heartrate.ecg";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SENSOR_HINGE_ANGLE = "android.hardware.sensor.hinge_angle";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SENSOR_RELATIVE_HUMIDITY = "android.hardware.sensor.relative_humidity";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SE_OMAPI_ESE = "android.hardware.se.omapi.ese";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SE_OMAPI_SD = "android.hardware.se.omapi.sd";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_SE_OMAPI_UICC = "android.hardware.se.omapi.uicc";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_STRONGBOX_KEYSTORE = "android.hardware.strongbox_keystore";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_TELECOM = "android.software.telecom";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_TELEPHONY_EUICC_MEP = "android.hardware.telephony.euicc.mep";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_TELEPHONY_MBMS = "android.hardware.telephony.mbms";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_THREAD_NETWORK = "android.hardware.thread_network";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_UWB = "android.hardware.uwb";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_VERIFIED_BOOT = "android.software.verified_boot";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_VR_HEADTRACKING = "android.hardware.vr.headtracking";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_VR_MODE = "android.software.vr.mode";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_VR_MODE_HIGH_PERFORMANCE = "android.hardware.vr.high_performance";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_VULKAN_DEQP_LEVEL = "android.software.vulkan.deqp.level";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_VULKAN_HARDWARE_COMPUTE = "android.hardware.vulkan.compute";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_VULKAN_HARDWARE_LEVEL = "android.hardware.vulkan.level";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_VULKAN_HARDWARE_VERSION = "android.hardware.vulkan.version";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_WALLET_LOCATION_BASED_SUGGESTIONS = "android.software.wallet_location_based_suggestions";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_WEBVIEW = "android.software.webview";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_WIFI_AWARE = "android.hardware.wifi.aware";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_WIFI_PASSPOINT = "android.hardware.wifi.passpoint";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_WIFI_RTT = "android.hardware.wifi.rtt";
+
+	@SdkConstant(SdkConstantType.FEATURE)
+	public static final String FEATURE_WINDOW_MAGNIFICATION = "android.software.window_magnification";
+
 	/**
 	 * Feature for {@link #getSystemAvailableFeatures} and
 	 * {@link #hasSystemFeature}: The device supports WiFi (802.11) networking.
