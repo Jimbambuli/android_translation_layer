@@ -109,6 +109,7 @@ public class Build {
 	 */
 	public static final String SOC_MANUFACTURER = UNKNOWN; /* AOSP: ro.soc.manufacturer, "unknown" when not set */
 	public static final String SKU = UNKNOWN; /* AOSP: ro.boot.hardware.sku, "unknown" when not set */
+	public static final String ODM_SKU = UNKNOWN; /* AOSP: ro.boot.product.hardware.sku, "unknown" when not set */
 	public static final String SOC_MODEL = UNKNOWN; /* AOSP: ro.soc.model, "unknown" when not set */
 
 	public static final String MANUFACTURER = getString("ro.product.manufacturer");
@@ -268,6 +269,18 @@ public class Build {
 
 		public static final String BASE_OS = getString("ro.build.version.base_os");
 
+		/* AOSP: the build system sets both to RELEASE on a release build (CODENAME "REL"), else to the codename */
+		public static final String RELEASE_OR_CODENAME = computeReleaseOr("ro.build.version.release_or_codename");
+
+		public static final String RELEASE_OR_PREVIEW_DISPLAY = computeReleaseOr("ro.build.version.release_or_preview_display");
+
+		static String computeReleaseOr(String property) {
+			String value = getString(property);
+			if (!UNKNOWN.equals(value))
+				return value;
+			return "REL".equals(CODENAME) ? RELEASE : CODENAME;
+		}
+
 		/* Native code reads these like on a device (android_get_device_api_level(), __system_property_get()):
 		 * hand it the values this class reports. */
 		static {
@@ -275,7 +288,8 @@ public class Build {
 			SystemProperties.publishToNative("ro.build.version.sdk_full", (SDK_INT_FULL / 100000) + "." + (SDK_INT_FULL % 100000));
 			SystemProperties.publishToNative("ro.build.version.release", RELEASE);
 			SystemProperties.publishToNative("ro.build.version.codename", CODENAME);
-			SystemProperties.publishToNative("ro.build.version.release_or_codename", "REL".equals(CODENAME) ? RELEASE : CODENAME);
+			SystemProperties.publishToNative("ro.build.version.release_or_codename", RELEASE_OR_CODENAME);
+			SystemProperties.publishToNative("ro.build.version.release_or_preview_display", RELEASE_OR_PREVIEW_DISPLAY);
 			SystemProperties.publishToNative("ro.build.version.preview_sdk", String.valueOf(PREVIEW_SDK_INT));
 		}
 
