@@ -17,6 +17,13 @@
 package android.app;
 
 import android.accounts.AccountManager;
+import android.adservices.adid.AdIdManager;
+import android.adservices.adselection.AdSelectionManager;
+import android.adservices.appsetid.AppSetIdManager;
+import android.adservices.customaudience.CustomAudienceManager;
+import android.adservices.measurement.MeasurementManager;
+import android.adservices.signals.ProtectedSignalsManager;
+import android.adservices.topics.TopicsManager;
 import android.app.admin.DevicePolicyManager;
 import android.app.job.JobScheduler;
 import android.app.usage.StorageStatsManager;
@@ -127,6 +134,57 @@ public final class SystemServiceRegistry {
             @Override
             public TextClassificationManager createService(ContextImpl ctx) {
                 return new TextClassificationManager(ctx);
+            }});
+
+        /* AOSP AdServicesFrameworkInitializer.registerServiceWrappers(): the managers exist without the AdServices
+         * module and report the missing service when called */
+        registerService(AdIdManager.ADID_SERVICE, AdIdManager.class,
+                new CachedServiceFetcher<AdIdManager>() {
+            @Override
+            public AdIdManager createService(ContextImpl ctx) {
+                return new AdIdManager(ctx);
+            }});
+
+        registerService(AppSetIdManager.APPSETID_SERVICE, AppSetIdManager.class,
+                new CachedServiceFetcher<AppSetIdManager>() {
+            @Override
+            public AppSetIdManager createService(ContextImpl ctx) {
+                return new AppSetIdManager(ctx);
+            }});
+
+        registerService(TopicsManager.TOPICS_SERVICE, TopicsManager.class,
+                new CachedServiceFetcher<TopicsManager>() {
+            @Override
+            public TopicsManager createService(ContextImpl ctx) {
+                return new TopicsManager(ctx);
+            }});
+
+        registerService(CustomAudienceManager.CUSTOM_AUDIENCE_SERVICE, CustomAudienceManager.class,
+                new CachedServiceFetcher<CustomAudienceManager>() {
+            @Override
+            public CustomAudienceManager createService(ContextImpl ctx) {
+                return new CustomAudienceManager(ctx);
+            }});
+
+        registerService(AdSelectionManager.AD_SELECTION_SERVICE, AdSelectionManager.class,
+                new CachedServiceFetcher<AdSelectionManager>() {
+            @Override
+            public AdSelectionManager createService(ContextImpl ctx) {
+                return new AdSelectionManager(ctx);
+            }});
+
+        registerService(ProtectedSignalsManager.PROTECTED_SIGNALS_SERVICE, ProtectedSignalsManager.class,
+                new CachedServiceFetcher<ProtectedSignalsManager>() {
+            @Override
+            public ProtectedSignalsManager createService(ContextImpl ctx) {
+                return new ProtectedSignalsManager(ctx);
+            }});
+
+        registerService(MeasurementManager.MEASUREMENT_SERVICE, MeasurementManager.class,
+                new CachedServiceFetcher<MeasurementManager>() {
+            @Override
+            public MeasurementManager createService(ContextImpl ctx) {
+                return new MeasurementManager(ctx);
             }});
 
         registerService(Context.LOCALE_SERVICE, LocaleManager.class,
